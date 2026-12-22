@@ -11,6 +11,12 @@ Wheel-legged robot: Raspberry Pi (Ubuntu 24.04, ROS 2 Jazzy) + ESP32 balance con
 | `Charging Dock/` | Pogo-pin charging dock design: README + BOM. Design only, not built. |
 | `docs/` | Pi SSH note, old LiDAR install guide (superseded by `SLAM Navigation/README.md`). |
 
+## Just want to run the map?
+
+Step-by-step guide with screenshots: [`SLAM Navigation/QUICKSTART.md`](SLAM%20Navigation/QUICKSTART.md)
+
+![Web view](SLAM%20Navigation/images/web-blocks.png)
+
 ## Install on the robot (SLAM + navigation)
 
 1. ROS 2 Jazzy. Skip if `ls /opt/ros` shows `jazzy`. Otherwise follow `SLAM Navigation/install.txt` step "Install ROS 2 Jazzy" (official apt repo, `ros-jazzy-desktop` for RViz2). Check: `printenv ROS_DISTRO` prints `jazzy`.

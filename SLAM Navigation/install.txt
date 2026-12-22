@@ -2,6 +2,7 @@ RIG-BIPED SLAM + NAVIGATION - INSTALL STEPS
 ===========================================
 Target: Raspberry Pi, Ubuntu 24.04, ROS 2 Jazzy, LDROBOT STL-19P lidar.
 Full explanation: README.md in this folder. Section numbers below refer to it.
+Already installed and just want to run the map? Read QUICKSTART.md instead.
 
 1. GET THIS FOLDER ONTO THE PI
    Option A, git (preferred; the repo is private, so log in first with

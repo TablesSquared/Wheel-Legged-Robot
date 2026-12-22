@@ -19,9 +19,10 @@ sources: 0
 This document covers installing, running and extending the mapping and navigation system for the [[Wheel-Legged Robot]]. The robot builds a map of the lab with the LiDAR, saves it, and then navigates to points clicked on that map, while avoiding walls and people. Everything is viewed in RViz2 on the Pi's own screen; a read-only web page also shows it on a phone or laptop [refer to 2.4].
 
 > [!warning] Status
-> The software has been written and reviewed but **not yet run on the robot**. Two things on the robot base are still unconfirmed: whether `wl_base_node` publishes odometry, and whether it accepts velocity commands on `/cmd_vel` [refer to 3.4]. Mapping and navigation depend on both.
+> LiDAR-only mapping (no robot, `robot.fake_odom: true`) runs on the Pi and was tested in a ROS 2 Jazzy simulation (pose error about 0.08 m). Mapping and navigation **with the robot base have not been run yet**. The vendor source (`_base/.../wl_base_node.cpp`) shows `/odom`, the `odom -> base_link` transform and a `/cmd_vel` subscriber, but this is unconfirmed on the robot [refer to 3.4].
 
 **Where to start**
+- Just want to see the LiDAR map, no robot? → `QUICKSTART.md` (step by step, with screenshots)
 - Setting up a new Pi? → [1. Installation](#1-installation)
 - Pi already set up and you want to map or drive? → [2. Running](#2-running)
 - Changing or adding features? → [3. System Explanation](#3-system-explanation)
@@ -189,9 +190,23 @@ To see detected people (red) and walls (blue) in RViz2: **Add → By topic → `
 
 `./run.sh lidar`, `map` and `nav` also start a web page. At start, `run.sh` prints its addresses (`http://<IP of the Pi>:8080` and `http://<hostname>.local:8080` by default). Open one on any phone or laptop on the same network; no internet is needed.
 
-The page shows the map, LiDAR points (green), the robot (white triangle), people (red), walls (blue) and the planned path (yellow). It only displays data and cannot move the robot. It has no password, so anyone on the network can view it.
+The page shows the map, LiDAR points (green), the LiDAR's position and heading (cyan), people (red), walls (blue) and the planned path (yellow). It only displays data and cannot move the robot. It has no password, so anyone on the network can view it.
 
-[SCREENSHOT: web view on a phone]
+The buttons in the top bar switch between three views. In the 3D views, drag to orbit and scroll or pinch to zoom.
+
+| View | Shows |
+|---|---|
+| **2D map** | Top-down map: white free, black walls, grey unknown |
+| **Blocks** | Walls as 3D blocks (the height is visual only; the LiDAR measures one flat slice) |
+| **Cloud** | Wall points as a point cloud, blue near the LiDAR to red far; live scan in white |
+
+![2D map view](images/web-2d.png)
+
+![Blocks view](images/web-blocks.png)
+
+![Cloud view](images/web-cloud.png)
+
+*Screenshots from a simulated test room. Step-by-step use: `QUICKSTART.md`.*
 
 ### 2.5 When Something Fails
 
