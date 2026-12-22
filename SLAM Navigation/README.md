@@ -67,7 +67,26 @@ Follow `install.txt`. What each step does and why:
 
 1. **Copy the folder** to the Pi (e.g. `~/slam_nav`). Files edited on Windows can get CRLF line endings, which break bash (`/usr/bin/env: 'bash\r'`). `install.txt` step 1 strips them.
 2. **Find the LiDAR port** under `/dev/serial/by-id/`. The robot's RS485 adapter is also a USB serial device, so `/dev/ttyUSB0` can point at either one after a reboot. The `by-id` name never changes.
-3. **Edit `program_config_files/slam_config.json`** (JSON: keep the quotes, commas and brackets):
+3. **Install ROS 2 Jazzy.** `install.sh` needs it. Check first: if `ls /opt/ros` shows `jazzy`, skip this step (the vendor image may already include it, since `wl_base_node` needs ROS). If `printenv ROS_DISTRO` then prints nothing, run only the last two lines below. Needs internet, about 2–3 GB of disk and 10–30 min on a Pi. Commands follow the [official deb install guide](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html).
+
+   ```bash
+   locale                                   # [cheesecake] must show UTF-8
+   sudo apt install -y software-properties-common
+   sudo add-apt-repository universe
+   sudo apt update && sudo apt install -y curl
+   export ROS_APT_SOURCE_VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/ros-infrastructure/ros-apt-source/releases/latest | awk -F/ '{print $NF}')
+   curl -L -o /tmp/ros2-apt-source.deb "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${ROS_APT_SOURCE_VERSION}/ros2-apt-source_${ROS_APT_SOURCE_VERSION}.$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})_all.deb"
+   sudo dpkg -i /tmp/ros2-apt-source.deb
+   grep Suites /etc/apt/sources.list.d/ubuntu.sources   # [cheesecake] should list noble noble-updates noble-backports; add any missing
+   sudo apt update && sudo apt upgrade -y
+   sudo apt install -y ros-jazzy-desktop    # [cheesecake] RViz2 included; ros-jazzy-ros-base if headless
+   sudo apt install -y ros-dev-tools
+   echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
+   source ~/.bashrc
+   ```
+
+   Verify: `printenv ROS_DISTRO` prints `jazzy`.
+4. **Edit `program_config_files/slam_config.json`** (JSON: keep the quotes, commas and brackets):
 
    | Key | Meaning | Default |
    |---|---|---|
@@ -86,8 +105,8 @@ Follow `install.txt`. What each step does and why:
 
    Missing keys fall back to the defaults in `config.py`; a misspelt key, wrong type or out-of-range value stops the scripts with an error naming the key. For a second robot, copy the file (e.g. `program_config_files/robot_b.json`) and run `./install.sh --config program_config_files/robot_b.json`, then `./run.sh --config program_config_files/robot_b.json <mode>`.
 
-   Set `robot.base_frame` **before** step 4, because `install.sh` patches the param files with it on first copy.
-4. **`./install.sh`** does:
+   Set `robot.base_frame` **before** step 5, because `install.sh` patches the param files with it on first copy.
+5. **`./install.sh`** does:
    - installs `slam_toolbox`, `navigation2`, `nav2_bringup`, `rviz2`, `teleop_twist_keyboard`, `tf2` tools;
    - adds the user to `dialout` (serial access; log out and in afterwards);
    - clones the vendor driver `ldlidar_stl_ros2` into `~/ldlidar_ws` and builds it. Before building it uncomments `#include <pthread.h>` in `log_module.h`; without it the build fails on Ubuntu 24.04 with `'pthread_mutex_init' was not declared in this scope` ([upstream issue #23](https://github.com/ldrobotSensorTeam/ldlidar_stl_ros2/issues/23)). The script stops with an error if the file is missing or the edit did not apply;
@@ -137,7 +156,7 @@ ros2 run tf2_ros tf2_echo odom "$BASE_FRAME"    # [cheesecake] should print Tran
 ros2 topic info /tf -v                          # [cheesecake] lists every node publishing TF
 ```
 
-Expected tree: `odom -> BASE_FRAME -> base_laser`, one parent per frame. If the odometry's child frame is not `base_link` (e.g. `base_footprint`), set `BASE_FRAME` to it and re-patch (section 3, step 4). If a frame has two publishers, stop the extra one.
+Expected tree: `odom -> BASE_FRAME -> base_laser`, one parent per frame. If the odometry's child frame is not `base_link` (e.g. `base_footprint`), set `BASE_FRAME` to it and re-patch (section 3, step 5). If a frame has two publishers, stop the extra one.
 
 `"fake_odom": true` (in `robot`) publishes a fixed `odom -> BASE_FRAME`. It allows a bench test of mapping with the robot standing still, nothing more. `nav` refuses to run with it.
 
@@ -239,6 +258,7 @@ Speed and acceleration limits come from the balance controller on the ESP32 and 
 
 | Symptom | Likely cause / fix |
 |---|---|
+| `/opt/ros/jazzy/setup.bash: No such file` | ROS 2 not installed. Do the ROS step (section 3, step 3) |
 | `/usr/bin/env: 'bash\r'` | CRLF line endings. `sed -i 's/\r$//' *.sh *.py` |
 | `ERROR: lidar.port ... not found` | Set `lidar.port` in the config from `ls -l /dev/serial/by-id/` |
 | `ERROR: config ...: unknown key` / `must be` / `is outside` | Typo or bad value in the JSON; the message names the key |
@@ -297,6 +317,7 @@ Tick and date each one as it is confirmed on the robot.
 | 2026-12-22 | Review round 4 (ChatGPT): no second SIGINT after a terminal Ctrl+C (children already got it); SIGTERM to run.sh forwards SIGINT. Both paths tested in WSL (3/3 clean exits, nothing left). Status note lists the off-robot tests. |
 | 2026-12-22 | Review round 5 (ChatGPT): **PASS**, no critical/major/minor findings. Status note now names both shutdown tests. |
 | 2026-12-22 | Settings moved from `config/robot.env` to `program_config_files/slam_config.json` (Tita-style JSON), loaded and checked by `config.py`; `--config <file>` on `install.sh` and `run.sh` for other robots; new settings: LiDAR model, detector on/off and thresholds, RViz on/off, map folder, driver path. |
+| 2026-12-22 | Added ROS 2 Jazzy install step. |
 
 ## References
 

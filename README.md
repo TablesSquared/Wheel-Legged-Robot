@@ -13,6 +13,9 @@ Wheel-legged robot: Raspberry Pi (Ubuntu 24.04, ROS 2 Jazzy) + ESP32 balance con
 
 ## Install on the robot (SLAM + navigation)
 
+1. ROS 2 Jazzy. Skip if `ls /opt/ros` shows `jazzy`. Otherwise follow `SLAM Navigation/install.txt` step "Install ROS 2 Jazzy" (official apt repo, `ros-jazzy-desktop` for RViz2). Check: `printenv ROS_DISTRO` prints `jazzy`.
+2. This repo and the SLAM setup:
+
 ```bash
 git clone https://github.com/TablesSquared/BIPED.git
 cd BIPED/"SLAM Navigation"

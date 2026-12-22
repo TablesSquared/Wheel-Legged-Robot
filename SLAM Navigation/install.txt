@@ -19,25 +19,45 @@ Full explanation: README.md in this folder. Section numbers below refer to it.
    The ESP32 RS485 adapter is also listed there. Pick the lidar one
    (unplug it, run ls again, see which entry disappears).
 
-3. CONFIGURE  ->  edit program_config_files/slam_config.json  (JSON: keep quotes, commas, brackets)
+3. INSTALL ROS 2 JAZZY
+   Already installed?  ls /opt/ros   -> shows "jazzy": skip this step (the vendor
+   image may have it). If "printenv ROS_DISTRO" then prints nothing, run only the
+   last two commands below.
+   Otherwise (needs internet, about 2-3 GB of disk, 10-30 min on a Pi):
+      locale                                   # [cheesecake] must show UTF-8
+      sudo apt install -y software-properties-common
+      sudo add-apt-repository universe
+      sudo apt update && sudo apt install -y curl
+      export ROS_APT_SOURCE_VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/ros-infrastructure/ros-apt-source/releases/latest | awk -F/ '{print $NF}')
+      curl -L -o /tmp/ros2-apt-source.deb "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${ROS_APT_SOURCE_VERSION}/ros2-apt-source_${ROS_APT_SOURCE_VERSION}.$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})_all.deb"
+      sudo dpkg -i /tmp/ros2-apt-source.deb
+      grep Suites /etc/apt/sources.list.d/ubuntu.sources   # [cheesecake] should list noble noble-updates noble-backports; add any missing
+      sudo apt update && sudo apt upgrade -y
+      sudo apt install -y ros-jazzy-desktop    # [cheesecake] RViz2 included; ros-jazzy-ros-base if headless
+      sudo apt install -y ros-dev-tools
+      echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
+      source ~/.bashrc
+   Check:  printenv ROS_DISTRO   -> jazzy
+
+4. CONFIGURE  ->  edit program_config_files/slam_config.json  (JSON: keep quotes, commas, brackets)
    "port": "/dev/serial/by-id/usb-...-if00-port0"   <- in "lidar", full path from step 2
    "base_frame": "base_link"                        <- in "robot", frame the odometry uses (README 4.2 a)
    "tf": [0.0, 0.0, 0.18, 0.0, 0.0, 0.0]            <- in "lidar", measured position: x y z (m) yaw pitch roll (rad)
    Leave the "speed" values at their low defaults for the first runs.
    Check the file:  python3 config.py --shell program_config_files/slam_config.json
    Second robot? Copy the file and add --config <file> to every install.sh / run.sh command.
-   Set base_frame before step 4: install.sh writes it into the param files.
+   Set base_frame before step 5: install.sh writes it into the param files.
 
-4. INSTALL
+5. INSTALL
    ./install.sh               (no desktop on the Pi? use: ./install.sh --desktop)
    Log out and back in afterwards (serial permission).
 
-5. TEST THE LIDAR
+6. TEST THE LIDAR
    ./run.sh lidar
    second terminal:  ros2 topic hz /scan        -> about 10 Hz
                      ros2 topic echo /people_count
 
-6. SAFETY GATE - REQUIRED BEFORE THE ROBOT MOVES ON ITS OWN (README 4.2)
+7. SAFETY GATE - REQUIRED BEFORE THE ROBOT MOVES ON ITS OWN (README 4.2)
    This is a summary. Do the FULL checklist in README 4.2 a-c.
    a) TF tree: start wl_base_node and ./run.sh lidar, then
          ros2 run tf2_tools view_frames      -> open the PDF: odom -> <BASE_FRAME> -> base_laser
@@ -55,13 +75,13 @@ Full explanation: README.md in this folder. Section numbers below refer to it.
    "fake_odom": true (in "robot") = bench-only mapping test without odometry
    (robot must stay still; nav mode refuses to run with it).
 
-7. MAKE A MAP (the "calibration scan")
+8. MAKE A MAP (the "calibration scan")
    ./run.sh map                       RViz2 opens on the Pi
    second terminal: ./run.sh teleop   drive slowly around the whole lab, end at the start point
    third terminal:  ./run.sh save lab
    -> creates maps/lab.yaml + maps/lab.pgm. Then stop map mode with Ctrl+C.
 
-8. NAVIGATE
+9. NAVIGATE
    ./run.sh nav lab
    In RViz2: "2D Pose Estimate" = click where the robot is and drag its heading.
              "Nav2 Goal"        = click the destination.

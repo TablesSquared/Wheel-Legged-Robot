@@ -37,9 +37,35 @@ The longer reference (debugging table, tuning, review history) is in `README.md`
 
 ## 1. Installation
 
-Done once per Pi. Takes about 20–30 min, mostly downloads.
+Done once per Pi. Takes about 20–30 min, mostly downloads (up to about 60 min if ROS 2 is not installed yet).
 
-### 1.1 Copy the Folder to the Pi
+### 1.1 Install ROS 2 Jazzy
+
+The robot software needs ROS 2, including the vendor node (`ros2 run wheeled_legged_pkg wl_base_node`). The vendor image may already have it, so check first:
+
+```bash
+ls /opt/ros             # [cheesecake] shows jazzy = already installed
+```
+
+If `jazzy` is listed, skip to 1.2 (if `printenv ROS_DISTRO` prints nothing, run only the last two lines below first). Otherwise install it. This needs internet, about 2–3 GB and 10–30 min on a Pi. The desktop version includes RViz2, which is needed to view SLAM on the Pi.
+
+```bash
+sudo apt install -y software-properties-common
+sudo add-apt-repository universe
+sudo apt update && sudo apt install -y curl
+export ROS_APT_SOURCE_VERSION=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/ros-infrastructure/ros-apt-source/releases/latest | awk -F/ '{print $NF}')
+curl -L -o /tmp/ros2-apt-source.deb "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${ROS_APT_SOURCE_VERSION}/ros2-apt-source_${ROS_APT_SOURCE_VERSION}.$(. /etc/os-release && echo ${UBUNTU_CODENAME:-${VERSION_CODENAME}})_all.deb"
+sudo dpkg -i /tmp/ros2-apt-source.deb
+grep Suites /etc/apt/sources.list.d/ubuntu.sources   # [cheesecake] must list noble-updates and noble-backports; add them if missing
+sudo apt update && sudo apt upgrade
+sudo apt install ros-dev-tools ros-jazzy-desktop
+echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
+source ~/.bashrc
+```
+
+Check: `printenv ROS_DISTRO` prints `jazzy`.
+
+### 1.2 Copy the Folder to the Pi
 
 From the laptop (replace the user name and IP; `hostname -I` on the Pi shows the IP):
 
@@ -55,7 +81,7 @@ sed -i 's/\r$//' *.sh *.py   # [cheesecake] removes Windows line endings
 chmod +x install.sh run.sh scan_objects.py config.py
 ```
 
-### 1.2 Connect the LiDAR
+### 1.3 Connect the LiDAR
 
 Plug the STL-19P into the Pi through its USB-UART adapter (the LiDAR runs on 5 V). Then find its port:
 
@@ -65,21 +91,21 @@ ls -l /dev/serial/by-id/
 
 The robot's ESP32 adapter (USB-RS485) also shows up here. To tell them apart, unplug the LiDAR, run the command again, and see which entry disappears. Always use this `by-id` path, not `/dev/ttyUSB0`, because the two adapters can swap numbers after a reboot.
 
-### 1.3 Edit the Settings
+### 1.4 Edit the Settings
 
 Open `program_config_files/slam_config.json` and set (JSON: keep the quotes, commas and brackets):
 
 | Setting | What to put | Example |
 |---|---|---|
-| `lidar.port` | The `by-id` path from 1.2 | `"/dev/serial/by-id/usb-Silicon_Labs_CP2102_...-if00-port0"` |
+| `lidar.port` | The `by-id` path from 1.3 | `"/dev/serial/by-id/usb-Silicon_Labs_CP2102_...-if00-port0"` |
 | `robot.base_frame` | The frame the robot's odometry uses (usually `base_link`) | `"base_link"` |
 | `lidar.tf` | Where the LiDAR sits on the robot: x y z (m), yaw pitch roll (rad) | `[0.0, 0.0, 0.18, 0.0, 0.0, 0.0]` |
 
 Check the file with `python3 config.py --shell program_config_files/slam_config.json`: it prints the settings, or an error naming any misspelt key or bad value. Other settings (detector thresholds, RViz on/off, map folder) are listed in `README.md` section 3.
 
-Leave the speed settings (`speed.nav_max_vx` 0.15 m/s, `speed.teleop_speed` 0.1 m/s) at their defaults for the first runs. Set `robot.base_frame` before 1.4, because the installer writes it into the Nav2 and SLAM settings files.
+Leave the speed settings (`speed.nav_max_vx` 0.15 m/s, `speed.teleop_speed` 0.1 m/s) at their defaults for the first runs. Set `robot.base_frame` before 1.5, because the installer writes it into the Nav2 and SLAM settings files.
 
-### 1.4 Run the Installer
+### 1.5 Run the Installer
 
 ```bash
 ./install.sh             # [cheesecake] add --desktop if the Pi has no desktop yet
@@ -87,7 +113,7 @@ Leave the speed settings (`speed.nav_max_vx` 0.15 m/s, `speed.teleop_speed` 0.1 
 
 This installs slam_toolbox, Nav2, RViz2 and keyboard teleop, then downloads and builds the LiDAR driver. **Log out and back in** afterwards so the serial port permission takes effect.
 
-### 1.5 Check It Works
+### 1.6 Check It Works
 
 ```bash
 ./run.sh lidar
