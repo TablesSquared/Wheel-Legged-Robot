@@ -17,10 +17,11 @@ Wheel-legged robot: Raspberry Pi (Ubuntu 24.04, ROS 2 Jazzy) + ESP32 balance con
 2. This repo and the SLAM setup:
 
 ```bash
-git clone https://github.com/TablesSquared/BIPED.git
-cd BIPED/"SLAM Navigation"
+git clone https://github.com/TablesSquared/BIPED.git ~/BIPED
+ln -s ~/BIPED/"SLAM Navigation" ~/slam_nav   # docs use ~/slam_nav
+cd ~/slam_nav
 nano program_config_files/slam_config.json   # set lidar.port, check lidar.tf / lidar.ccw
-chmod +x run.sh install.sh config.py scan_objects.py
+chmod +x run.sh install.sh config.py scan_objects.py web_view.py diagnose.sh
 ./install.sh
 # log out and back in once (dialout group)
 ```
@@ -33,6 +34,10 @@ Run (vendor base node must already be running: `ros2 run wheeled_legged_pkg wl_b
 ./run.sh save     # save the map
 ./run.sh nav      # navigate on the saved map
 ```
+
+`lidar`, `map` and `nav` also start a web view and print its address (`http://<pi-ip>:8080`); open it on any device on the same network.
+
+Something wrong: `./diagnose.sh` prints an error code; look it up in `SLAM Navigation/TROUBLESHOOTING.md`.
 
 Full steps: `SLAM Navigation/install.txt`. Handover doc: `SLAM Navigation/README.md`.
 

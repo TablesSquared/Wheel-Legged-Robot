@@ -6,6 +6,7 @@
 # [cheesecake]   ./run.sh nav <name>   navigate on maps/<name> with RViz2 on the Pi
 # [cheesecake]   ./run.sh teleop       drive with the keyboard (run in a second terminal)
 # [cheesecake]   ./run.sh --config program_config_files/other.json <mode>   use another robot's settings
+# [cheesecake] lidar/map/nav also serve a web view and print its address (display.web in the config)
 # [cheesecake] Ctrl+C stops everything this script started.
 set -eo pipefail
 
@@ -66,7 +67,21 @@ start_lidar() {
     spawn ros2 run tf2_ros static_transform_publisher --frame-id odom --child-frame-id "$BASE_FRAME"
   fi
   [ "$DETECTOR" = true ] && spawn python3 "$HERE/scan_objects.py" --config "$CONFIG"
+  start_web
   return 0
+}
+
+# [cheesecake] read-only web page of the map/scan; address printed for phones/laptops on the same network
+start_web() {
+  [ "$WEB" = true ] || return 0
+  spawn python3 "$HERE/web_view.py" --port "$WEB_PORT" --base "$BASE_FRAME"
+  echo "================================================"
+  echo " SLAM web view (open on any device on this network):"
+  for ip in $(hostname -I 2>/dev/null); do
+    [[ "$ip" == *:* ]] || echo "   http://$ip:$WEB_PORT"
+  done
+  echo "   http://$(hostname).local:$WEB_PORT"
+  echo "================================================"
 }
 
 # [cheesecake] preflight checks; see README section 4.2
@@ -111,6 +126,6 @@ case "${1:-}" in
     trap - EXIT
     exec ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -p speed:="$TELEOP_SPEED" -p turn:="$TELEOP_TURN" ;;
   *)
-    sed -n '2,9p' "$0"; exit 1 ;;
+    sed -n '2,10p' "$0"; exit 1 ;;
 esac
 wait

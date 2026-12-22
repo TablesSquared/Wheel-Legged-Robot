@@ -31,7 +31,9 @@
     "wall_max_bend": 0.05
   },
   "display": {
-    "rviz": true
+    "rviz": true,
+    "web": true,
+    "web_port": 8080
   },
   "paths": {
     "ldlidar_ws": "~/ldlidar_ws",

@@ -3,14 +3,19 @@ RIG-BIPED SLAM + NAVIGATION - INSTALL STEPS
 Target: Raspberry Pi, Ubuntu 24.04, ROS 2 Jazzy, LDROBOT STL-19P lidar.
 Full explanation: README.md in this folder. Section numbers below refer to it.
 
-1. COPY THIS FOLDER TO THE PI
-   From the laptop (replace the user name and IP with the Pi's; find the IP with
-   "hostname -I" on the Pi):
+1. GET THIS FOLDER ONTO THE PI
+   Option A, git (preferred; the repo is private, so log in first with
+   "gh auth login" or a GitHub token). On the Pi:
+      git clone https://github.com/TablesSquared/BIPED.git ~/BIPED
+      ln -s ~/BIPED/"SLAM Navigation" ~/slam_nav   <- so every command below works as written
+   Later updates: cd ~/BIPED && git pull
+   Option B, no GitHub access. From the laptop (replace the user name and IP
+   with the Pi's; find the IP with "hostname -I" on the Pi):
       scp -r "SLAM Navigation" student@192.168.1.50:~/slam_nav
-   (or git clone / USB stick). Then on the Pi:
+   Then on the Pi:
       cd ~/slam_nav
       sed -i 's/\r$//' *.sh *.py    <- fixes Windows line endings; harmless otherwise
-      chmod +x install.sh run.sh scan_objects.py config.py
+      chmod +x install.sh run.sh scan_objects.py config.py web_view.py diagnose.sh
 
 2. WIRE THE LIDAR
    STL-19P -> its USB-UART adapter -> Pi USB port. Lidar needs 5 V.
@@ -56,6 +61,8 @@ Full explanation: README.md in this folder. Section numbers below refer to it.
    ./run.sh lidar
    second terminal:  ros2 topic hz /scan        -> about 10 Hz
                      ros2 topic echo /people_count
+   run.sh prints the web view address; open it on a phone or laptop on the same network.
+   If anything fails: ./diagnose.sh, then look up the code in TROUBLESHOOTING.md
 
 7. SAFETY GATE - REQUIRED BEFORE THE ROBOT MOVES ON ITS OWN (README 4.2)
    This is a summary. Do the FULL checklist in README 4.2 a-c.

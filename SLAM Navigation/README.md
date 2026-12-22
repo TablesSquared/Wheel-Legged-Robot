@@ -42,6 +42,9 @@ flowchart LR
 | `install.sh` | One-time install (apt packages, LiDAR driver build, param copies). Re-runnable. | Rarely |
 | `run.sh` | Starts each mode (`lidar`, `map`, `save`, `nav`, `teleop`) | Rarely |
 | `scan_objects.py` | People/wall detector node | Tuning constants at top |
+| `web_view.py` | Read-only web page of the map, scan, pose, people/walls and path (`--selftest` for an offline check) | No |
+| `diagnose.sh` | Runs checks E01–E13 and prints a fix for each failure | No |
+| `TROUBLESHOOTING.md` | Diagnosis codes and fixes | When checks change |
 | `program_config_files/slam_config.json` | All robot settings: LiDAR, frames, speeds, detector, display, paths | **Yes, per robot** |
 | `config.py` | Loads and checks the JSON (`--selftest` for an offline check) | No |
 | `config/nav2_params.yaml` | Nav2 settings, copied from the Jazzy default by `install.sh` | **Yes, tune** |
@@ -101,6 +104,8 @@ Follow `install.txt`. What each step does and why:
    | `speed.teleop_speed` / `teleop_turn` | Keyboard teleop start speed | `0.1` / `0.4` |
    | `detector.*` | People/wall detector on/off and thresholds (m) | on; see 5 |
    | `display.rviz` | Open RViz2 in `map` and `nav` modes | `true` |
+   | `display.web` | Start the web view in `lidar`, `map` and `nav` modes (true/false) | `true` |
+   | `display.web_port` | Web view port, whole number 1024–65535 | `8080` |
    | `paths.ldlidar_ws` / `paths.maps_dir` | Driver workspace / where maps are saved | `~/ldlidar_ws` / `maps` |
 
    Missing keys fall back to the defaults in `config.py`; a misspelt key, wrong type or out-of-range value stops the scripts with an error naming the key. For a second robot, copy the file (e.g. `program_config_files/robot_b.json`) and run `./install.sh --config program_config_files/robot_b.json`, then `./run.sh --config program_config_files/robot_b.json <mode>`.
@@ -143,7 +148,7 @@ ros2 topic echo /people_count
 | Mode | Refuses to start when |
 |---|---|
 | `map` | no `odom -> BASE_FRAME` transform within 10 s |
-| `nav` | no `odom -> BASE_FRAME` transform, `/cmd_vel` missing, not `geometry_msgs/msg/Twist`, or nothing subscribes to it; or `robot.fake_odOM=1` |
+| `nav` | no `odom -> BASE_FRAME` transform, `/cmd_vel` missing, not `geometry_msgs/msg/Twist`, or nothing subscribes to it; or `robot.fake_odom = true` |
 
 The checks prove the topics exist. They do **not** prove the robot moves correctly or stops safely. That needs the bench tests below.
 
@@ -198,6 +203,18 @@ Check `maps/lab.pgm` in any image viewer: walls black, free space white, unknown
 
 RViz2 does not show the detector by default: **Add → By topic → `/scan_objects` → MarkerArray**. Red cylinders = people, blue lines = walls. `/people_count` gives the number seen in the current scan.
 
+### 4.6 Web view (phone or laptop)
+
+`./run.sh lidar`, `map` and `nav` also start `web_view.py`, unless `display.web` is `false`. At start, `run.sh` prints a banner with the addresses: `http://<IPv4 of the Pi>:<port>` (one line per address) and `http://<hostname>.local:<port>`. Open one of them on any phone or laptop on the same network. No extra installs or internet connection are needed.
+
+The page shows the SLAM map, LiDAR scan points (green), robot pose (white triangle), people (red), walls (blue) and the Nav2 path (yellow). It uses the `map` frame if available, otherwise `odom`, otherwise the base frame; the map is drawn only in the `map` frame. It refreshes every 0.5 s. It is read-only and cannot move the robot.
+
+### 4.7 Diagnosis
+
+When something fails, run `./diagnose.sh` (or `./diagnose.sh --config <file>`) first. It runs checks E01–E13, prints `PASS`, `FAIL`, `SKIP` or `INFO` with a one-line fix for each failure, and exits with the code of the first failure (`0` = all passed). Codes and fixes are in `TROUBLESHOOTING.md`.
+
+The live checks (E08–E12) need the vendor base node and `./run.sh` running in other terminals. E08–E10 are skipped when `robot.fake_odom` is `true`.
+
 ## 5. Architecture
 
 ```mermaid
@@ -211,6 +228,11 @@ flowchart LR
   N -- /cmd_vel --> B[wl_base_node]
   B -- odom TF --> S & N
   B -- RS485 2 Mbaud --> E[ESP32 + 6 motors]
+  D -- /scan --> W[web_view.py]
+  S -- /map --> W
+  P -- /scan_objects --> W
+  N -- /plan --> W
+  W -- HTTP --> V[Phone / laptop browser]
 ```
 
 **TF tree**
@@ -228,11 +250,14 @@ The stock Nav2 and slam_toolbox parameter files use `base_footprint` as the robo
 
 | Topic | Type | From → To |
 |---|---|---|
-| `/scan` | `sensor_msgs/LaserScan` | LiDAR driver → SLAM, Nav2, detector |
-| `/map` | `nav_msgs/OccupancyGrid` | slam_toolbox or map_server → RViz2, Nav2 |
+| `/scan` | `sensor_msgs/LaserScan` | LiDAR driver → SLAM, Nav2, detector, web view |
+| `/map` | `nav_msgs/OccupancyGrid` | slam_toolbox or map_server → RViz2, Nav2, web view |
 | `/cmd_vel` | `geometry_msgs/Twist` (Jazzy default, `enable_stamped_cmd_vel: false`) | Nav2 / teleop → robot base |
-| `/scan_objects` | `visualization_msgs/MarkerArray` | detector → RViz2 |
+| `/scan_objects` | `visualization_msgs/MarkerArray` | detector → RViz2, web view |
 | `/people_count` | `std_msgs/Int32` | detector → anyone |
+| `/plan` | `nav_msgs/Path` | Nav2 planner → web view |
+
+`web_view.py` (node `web_view`) subscribes to `/map`, `/scan`, `/scan_objects`, `/plan` and TF, and serves the page over HTTP with the Python standard library.
 
 **People and walls, two separate mechanisms**
 
@@ -255,6 +280,8 @@ Measure the robot first. Search the file for these keys and set them; apart from
 Speed and acceleration limits come from the balance controller on the ESP32 and must be found by testing at low speed first.
 
 ## 7. Debugging
+
+Run `./diagnose.sh` first; codes in `TROUBLESHOOTING.md`.
 
 | Symptom | Likely cause / fix |
 |---|---|
@@ -289,6 +316,7 @@ Speed and acceleration limits come from the balance controller on the ESP32 and 
 - People detection is a geometric heuristic: chair and table legs look like human legs, and a person standing side-on may be missed. There is no ROS 2 Jazzy leg-detector package (Mowito `ros2_leg_detector` targets Foxy), so the simple detector was written instead. A camera with a person detector is the upgrade path.
 - Nav2 runs on the default TurtleBot-style tuning until section 6 is done.
 - Running RViz2 on the Pi costs CPU. On a Pi 4, if Nav2 lags, view from a laptop with ROS 2 Jazzy on the same network instead.
+- The web view has no login or password: anyone on the network can view it. It is read-only and cannot move the robot. Set `display.web` to `false` on an untrusted network.
 
 ## 9. Open items (handover checklist)
 
@@ -318,6 +346,7 @@ Tick and date each one as it is confirmed on the robot.
 | 2026-12-22 | Review round 5 (ChatGPT): **PASS**, no critical/major/minor findings. Status note now names both shutdown tests. |
 | 2026-12-22 | Settings moved from `config/robot.env` to `program_config_files/slam_config.json` (Tita-style JSON), loaded and checked by `config.py`; `--config <file>` on `install.sh` and `run.sh` for other robots; new settings: LiDAR model, detector on/off and thresholds, RViz on/off, map folder, driver path. |
 | 2026-12-22 | Added ROS 2 Jazzy install step. |
+| 2026-12-22 | Added web view (web_view.py) and diagnosis script (diagnose.sh, TROUBLESHOOTING.md). |
 
 ## References
 

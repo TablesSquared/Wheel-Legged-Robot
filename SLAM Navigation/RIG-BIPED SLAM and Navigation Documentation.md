@@ -16,7 +16,7 @@ sources: 0
 | **Version** | v1, 22 Dec 2026 |
 | **Owner** | [NAME] |
 
-This document covers installing, running and extending the mapping and navigation system for the [[Wheel-Legged Robot]]. The robot builds a map of the lab with the LiDAR, saves it, and then navigates to points clicked on that map, while avoiding walls and people. Everything is viewed in RViz2 on the Pi's own screen.
+This document covers installing, running and extending the mapping and navigation system for the [[Wheel-Legged Robot]]. The robot builds a map of the lab with the LiDAR, saves it, and then navigates to points clicked on that map, while avoiding walls and people. Everything is viewed in RViz2 on the Pi's own screen; a read-only web page also shows it on a phone or laptop [refer to 2.4].
 
 > [!warning] Status
 > The software has been written and reviewed but **not yet run on the robot**. Two things on the robot base are still unconfirmed: whether `wl_base_node` publishes odometry, and whether it accepts velocity commands on `/cmd_vel` [refer to 3.4]. Mapping and navigation depend on both.
@@ -67,7 +67,16 @@ Check: `printenv ROS_DISTRO` prints `jazzy`.
 
 ### 1.2 Copy the Folder to the Pi
 
-From the laptop (replace the user name and IP; `hostname -I` on the Pi shows the IP):
+With git (preferred). The repo is private, so log in first with `gh auth login` or a GitHub token. On the Pi:
+
+```bash
+git clone https://github.com/TablesSquared/BIPED.git ~/BIPED
+ln -s ~/BIPED/"SLAM Navigation" ~/slam_nav   # [cheesecake] keeps every ~/slam_nav command in this doc valid
+```
+
+Later updates: `cd ~/BIPED && git pull`.
+
+Without GitHub access, copy from the laptop instead (replace the user name and IP; `hostname -I` on the Pi shows the IP):
 
 ```bash
 scp -r "SLAM Navigation" student@192.168.1.50:~/slam_nav
@@ -78,7 +87,7 @@ Then on the Pi:
 ```bash
 cd ~/slam_nav
 sed -i 's/\r$//' *.sh *.py   # [cheesecake] removes Windows line endings
-chmod +x install.sh run.sh scan_objects.py config.py
+chmod +x install.sh run.sh scan_objects.py config.py web_view.py diagnose.sh
 ```
 
 ### 1.3 Connect the LiDAR
@@ -100,6 +109,8 @@ Open `program_config_files/slam_config.json` and set (JSON: keep the quotes, com
 | `lidar.port` | The `by-id` path from 1.3 | `"/dev/serial/by-id/usb-Silicon_Labs_CP2102_...-if00-port0"` |
 | `robot.base_frame` | The frame the robot's odometry uses (usually `base_link`) | `"base_link"` |
 | `lidar.tf` | Where the LiDAR sits on the robot: x y z (m), yaw pitch roll (rad) | `[0.0, 0.0, 0.18, 0.0, 0.0, 0.0]` |
+| `display.web` | Web view on or off (default on) [refer to 2.4] | `true` |
+| `display.web_port` | Web view port, 1024–65535 | `8080` |
 
 Check the file with `python3 config.py --shell program_config_files/slam_config.json`: it prints the settings, or an error naming any misspelt key or bad value. Other settings (detector thresholds, RViz on/off, map folder) are listed in `README.md` section 3.
 
@@ -174,6 +185,24 @@ To see detected people (red) and walls (blue) in RViz2: **Add → By topic → `
 
 [SCREENSHOT: RViz2 during navigation with a goal set]
 
+### 2.4 Web View
+
+`./run.sh lidar`, `map` and `nav` also start a web page. At start, `run.sh` prints its addresses (`http://<IP of the Pi>:8080` and `http://<hostname>.local:8080` by default). Open one on any phone or laptop on the same network; no internet is needed.
+
+The page shows the map, LiDAR points (green), the robot (white triangle), people (red), walls (blue) and the planned path (yellow). It only displays data and cannot move the robot. It has no password, so anyone on the network can view it.
+
+[SCREENSHOT: web view on a phone]
+
+### 2.5 When Something Fails
+
+Run the diagnosis first:
+
+```bash
+./diagnose.sh            # [cheesecake] add --config <file> for another robot
+```
+
+Each check (E01–E13) prints `PASS`, `FAIL`, `SKIP` or `INFO`, with a one-line fix for each failure. Fix the first failure and run it again; look up its code in `TROUBLESHOOTING.md`. For the live checks (E08–E12), keep `wl_base_node` and `./run.sh` running in other terminals. E08–E10 are skipped when `robot.fake_odom` is `true`.
+
 [Back to contents](#contents)
 
 ---
@@ -203,6 +232,7 @@ flowchart LR
 - **Navigation (Nav2)** loads the saved map, locates the robot on it (AMCL), plans a route, and sends speed commands on `/cmd_vel`.
 - **Obstacle avoidance** comes from Nav2's costmaps, which treat every LiDAR point as an obstacle. People and walls are avoided even without the detector.
 - **The detector (`scan_objects.py`)** only labels things for display. It splits each scan into clusters; a cluster 5–25 cm wide is a leg, two legs within 50 cm are one person, and a straight cluster longer than 60 cm is a wall.
+- **The web view (`web_view.py`)** is one more node: it reads the map, scan, detector markers, path and TF, and serves them as a web page. To show something new, subscribe to its topic in `WebView.__init__`, include the data in the snapshot sent by `tick`, and draw it in the `PAGE` script.
 
 ### 3.2 Files
 
@@ -215,6 +245,9 @@ flowchart LR
 | `run.sh` | Starts each mode, checks odometry and `/cmd_vel` first | Adding a new mode or node |
 | `install.sh` | One-time install; safe to run again | Adding a package |
 | `scan_objects.py` | People/wall detector | Changing detection; thresholds are at the top |
+| `web_view.py` | Read-only web page of the robot's view | Showing more data on the page |
+| `diagnose.sh` | Checks the set-up and reports a code and fix | Adding a new check |
+| `TROUBLESHOOTING.md` | What each diagnosis code means | A check is added or changed |
 | `maps/` | Saved maps | Generated |
 
 ### 3.3 Tuning Before Real Use

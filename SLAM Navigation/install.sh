@@ -84,6 +84,6 @@ if [ ! -f "$HERE/config/slam_params.yaml" ]; then
   patch_params "$HERE/config/slam_params.yaml"
 fi
 
-chmod +x "$HERE/run.sh" "$HERE/scan_objects.py" "$HERE/config.py"
+chmod +x "$HERE/run.sh" "$HERE/scan_objects.py" "$HERE/config.py" "$HERE/web_view.py" "$HERE/diagnose.sh"
 echo
 echo "Done. Next: log out and back in (serial permission), set lidar.port in $CONFIG, then ./run.sh lidar"

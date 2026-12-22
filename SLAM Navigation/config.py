@@ -28,7 +28,7 @@ DEFAULTS = {
         'gap': 0.10, 'leg_min': 0.05, 'leg_max': 0.25, 'pair_max': 0.50,
         'wall_min': 0.60, 'wall_max_bend': 0.05,
     },
-    'display': {'rviz': True},
+    'display': {'rviz': True, 'web': True, 'web_port': 8080},
     'paths': {'ldlidar_ws': '~/ldlidar_ws', 'maps_dir': 'maps'},
 }
 
@@ -90,6 +90,10 @@ def _check(c):
     if D['leg_min'] >= D['leg_max']:
         raise ConfigError('"detector.leg_min" must be smaller than "detector.leg_max"')
     flag('display.rviz', c['display']['rviz'])
+    flag('display.web', c['display']['web'])
+    num('display.web_port', c['display']['web_port'], 1024, 65535)
+    if not isinstance(c['display']['web_port'], int):
+        raise ConfigError('"display.web_port" must be a whole number')
     text('paths.ldlidar_ws', c['paths']['ldlidar_ws'])
     text('paths.maps_dir', c['paths']['maps_dir'])
 
@@ -126,6 +130,7 @@ def shell_vars(c):
         'MAX_VX': c['speed']['nav_max_vx'], 'MAX_WZ': c['speed']['nav_max_wz'],
         'TELEOP_SPEED': c['speed']['teleop_speed'], 'TELEOP_TURN': c['speed']['teleop_turn'],
         'DETECTOR': b(c['detector']['enabled']), 'RVIZ': b(c['display']['rviz']),
+        'WEB': b(c['display']['web']), 'WEB_PORT': c['display']['web_port'],
         'LDLIDAR_WS': os.path.expanduser(c['paths']['ldlidar_ws']), 'MAPS_DIR': maps,
     }
     # [cheesecake] shlex.quote keeps eval in the scripts safe whatever the json holds
@@ -146,6 +151,8 @@ def selftest():
                      ({'lidar': {'tf': [0, 0, 0]}}, '6 numbers'),
                      ({'lidar': {'ccw': 'yes'}}, 'true or false'),
                      ({'detector': {'leg_min': 0.3}}, 'smaller'),
+                     ({'display': {'web_port': 80}}, 'outside'),
+                     ({'display': {'web_port': 8080.5}}, 'whole number'),
                      ('{"lidar": ', 'not valid JSON')]:
         try:
             load(write(bad))
