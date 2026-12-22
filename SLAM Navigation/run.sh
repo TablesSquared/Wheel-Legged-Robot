@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # [cheesecake] usage:
 # [cheesecake]   ./run.sh lidar        lidar + people/wall detector only
-# [cheesecake]   ./run.sh map          build a map (SLAM) with RViz2 on the Pi
+# [cheesecake]   ./run.sh map          start mapping in the background; run it again to save the map and stop
 # [cheesecake]   ./run.sh save <name>  save the current SLAM map to maps/<name>
 # [cheesecake]   ./run.sh nav <name>   navigate on maps/<name> with RViz2 on the Pi
 # [cheesecake]   ./run.sh teleop       drive with the keyboard (run in a second terminal)
 # [cheesecake]   ./run.sh --config program_config_files/other.json <mode>   use another robot's settings
 # [cheesecake] lidar/map/nav also serve a web view and print its address (display.web in the config)
-# [cheesecake] Ctrl+C stops everything this script started.
+# [cheesecake] map runs in the background; other modes stop with Ctrl+C. Either way everything this script started is stopped.
 set -eo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -27,28 +27,33 @@ set -u
 # [cheesecake] process tracking: stop only what this script started
 pids=()
 # [cheesecake] bash starts background children with SIGINT ignored; restore it so nodes can shut down cleanly
-spawn() { ( trap - INT; exec "$@" ) & pids+=($!); }
+# [cheesecake] setsid gives each node its own process group, so stopping it also stops the program `ros2 run` starts
+# [cheesecake] (the subshell is never a group leader here, so setsid keeps its pid and the group id equals that pid)
+spawn() { ( trap - INT; exec setsid "$@" ) & pids+=($!); }
+group_alive() { ps -eo pgid=,stat= | awk -v g="$1" '$1 == g && $2 !~ /^Z/ { f = 1 } END { exit !f }'; }
+signal_all() { for p in "${pids[@]}"; do kill "-$1" -- "-$p" 2>/dev/null || true; done; }
 cleanup() {
   trap - EXIT INT TERM
+  [ "${RIG_MAP_CHILD:-}" = 1 ] && rm -f /tmp/rig_slam_map.pid
   [ ${#pids[@]} -eq 0 ] && return 0
-  # [cheesecake] terminal Ctrl+C already sent SIGINT to every child; a second one can disturb their shutdown
-  [ "$got_int" = 1 ] || kill -INT "${pids[@]}" 2>/dev/null || true
-  # [cheesecake] wait up to 10 s; a child counts as alive unless gone or a zombie (exited, not yet reaped)
+  # [cheesecake] nodes are in their own groups, so terminal Ctrl+C does not reach them; send it here
+  signal_all INT
+  # [cheesecake] wait up to 10 s for every group to exit (zombies count as exited)
   for _ in $(seq 20); do
     alive=0
-    for p in "${pids[@]}"; do
-      s=$(ps -o stat= -p "$p" 2>/dev/null || true)
-      [[ -n "$s" && "$s" != Z* ]] && alive=1
-    done
+    for p in "${pids[@]}"; do group_alive "$p" && alive=1; done
     [ "$alive" = 0 ] && break
     sleep 0.5
   done
-  kill -TERM "${pids[@]}" 2>/dev/null || true
+  if [ "$alive" = 1 ]; then
+    signal_all TERM
+    sleep 1
+    signal_all KILL
+  fi
   wait 2>/dev/null || true
 }
-got_int=0
 trap cleanup EXIT
-trap 'got_int=1; exit 130' INT
+trap 'exit 130' INT
 trap 'exit 143' TERM
 
 die() { echo "ERROR: $*" >&2; exit 1; }
@@ -101,6 +106,56 @@ case "${1:-}" in
   lidar)
     start_lidar ;;
   map)
+    # [cheesecake] toggle: first call starts mapping in the background, second call saves the map and stops it
+    pidf=/tmp/rig_slam_map.pid
+    log="$HERE/map.log"
+    running=""
+    if [ -f "$pidf" ]; then
+      p=$(cat "$pidf")
+      # [cheesecake] check it is really our run.sh, not a reused pid
+      ps -p "$p" -o args= 2>/dev/null | grep -q "run.sh" && running="$p" || rm -f "$pidf"
+    fi
+    if [ "${RIG_MAP_CHILD:-}" != 1 ]; then
+      if [ -n "$running" ]; then
+        name="map_$(date +%Y%m%d_%H%M%S)"
+        mkdir -p "$MAPS_DIR"
+        echo "Mapping is running. Saving the map, then stopping..."
+        if timeout 30 ros2 run nav2_map_server map_saver_cli -f "$MAPS_DIR/$name" >/dev/null 2>&1; then
+          echo "Map saved: $MAPS_DIR/$name.pgm (+ .yaml)"
+        else
+          echo "WARNING: map could not be saved (no map yet?). Stopping anyway."
+        fi
+        kill -TERM "$running" 2>/dev/null || true
+        for _ in $(seq 30); do ps -p "$running" >/dev/null 2>&1 || break; sleep 0.5; done
+        rm -f "$pidf"
+        echo "Mapping stopped."
+        exit 0
+      fi
+      # [cheesecake] setsid + nohup: keeps mapping alive after the SSH window closes
+      cfg=()
+      [ "$CONFIG" != "$HERE/program_config_files/slam_config.json" ] && cfg=(--config "$CONFIG")
+      # [cheesecake] env --default-signal: background jobs start with SIGINT ignored, which would block clean node shutdown
+      RIG_MAP_CHILD=1 setsid nohup env --default-signal=INT "$HERE/run.sh" "${cfg[@]}" map > "$log" 2>&1 < /dev/null &
+      echo "Starting mapping (up to 20 s)..."
+      # [cheesecake] wait until SLAM is launched or the child has died (preflight checks can take ~10 s)
+      for _ in $(seq 80); do
+        grep -q "^SLAM started" "$log" 2>/dev/null && break
+        [ -f "$pidf" ] && ! ps -p "$(cat "$pidf")" >/dev/null 2>&1 && break
+        sleep 0.25
+      done
+      if ! grep -q "^SLAM started" "$log" 2>/dev/null; then
+        echo "ERROR: mapping did not start. Last lines of $log:" >&2
+        tail -n 15 "$log" >&2
+        exit 1
+      fi
+      grep -E "WARNING|=====|http://|web view" "$log" || true
+      echo
+      echo "Mapping is running in the background (you can close this window)."
+      echo "To save the map and stop:  ./run.sh map   (run it again)"
+      echo "Log: $log"
+      exit 0
+    fi
+    echo $$ > "$pidf"
     start_lidar
     require_odom
     # [cheesecake] apply the config's slam section to a runtime copy, so installed param files never need regenerating
@@ -115,6 +170,7 @@ case "${1:-}" in
       -e "s/^(\s*minimum_travel_(distance|heading):).*/\1 $travel/" \
       "$HERE/config/slam_params.yaml" > "$active"
     spawn ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false slam_params_file:="$active"
+    echo "SLAM started"
     [ "$RVIZ" = true ] && spawn ros2 launch nav2_bringup rviz_launch.py
     ;;
   save)

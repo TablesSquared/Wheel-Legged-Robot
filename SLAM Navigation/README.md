@@ -134,7 +134,7 @@ Follow `install.txt`. What each step does and why:
 
 ## 4. Operation
 
-All commands are run from the folder on the Pi. Each mode stops cleanly with Ctrl+C.
+All commands are run from the folder on the Pi. `map` runs in the background: run `./run.sh map` again to save and stop. The other modes stop cleanly with Ctrl+C.
 
 ### 4.1 Check the LiDAR
 
@@ -190,10 +190,10 @@ ros2 topic pub --rate 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}}"
 ### 4.3 Calibration scan (make a map)
 
 1. Put the robot in a known start spot. RC remote **SWA = 2** (ROS 2 control).
-2. Terminal 1: `./run.sh map`. RViz2 opens on the Pi showing the map growing.
-3. Terminal 2: `./run.sh teleop`. It starts at `speed.teleop_speed` (default 0.1 m/s); keys `q`/`z` change speed. Drive **slowly** around the whole lab. Go back past the start point at the end so the map closes the loop.
-4. Terminal 3: `./run.sh save lab`. This writes `maps/lab.yaml` and `maps/lab.pgm`.
-5. Ctrl+C in terminal 1.
+2. `./run.sh map`. Mapping starts **in the background** and the command returns after about 10 s, printing the web view address. It keeps running if the SSH window is closed. RViz2 opens on the Pi's screen if `display.rviz` is `true`.
+3. Drive **slowly** around the whole lab, with the RC remote or `./run.sh teleop` (starts at `speed.teleop_speed`, default 0.1 m/s; keys `q`/`z` change speed). Go back past the start point at the end so the map closes the loop.
+4. Optional, while mapping: `./run.sh save lab` writes `maps/lab.yaml` and `maps/lab.pgm`.
+5. `./run.sh map` **again**: it saves the map as `maps/map_<date>_<time>` and then stops everything. Log of the background run: `map.log`.
 
 Check `maps/lab.pgm` in any image viewer: walls black, free space white, unknown grey. Redo the scan if walls are doubled or bent.
 
@@ -354,6 +354,7 @@ Tick and date each one as it is confirmed on the robot.
 | 2026-12-22 | Added web view (web_view.py) and diagnosis script (diagnose.sh, TROUBLESHOOTING.md). |
 | 2026-12-22 | `slam` config section (range, map refresh, travel) applied at run time; bench mode (`fake_odom`) now uses every scan; smaller people/wall markers |
 | 2026-12-22 | LiDAR-only SLAM verified in a ROS 2 Jazzy container with a simulated STL-19P (real run.sh, slam_toolbox, web_view): pose error mean 0.08 m / 0.8 deg over a 106 s handheld-style path. Defaults now 0.025 m resolution, every scan, 0.2 s scan interval. Web view: LiDAR marker, 2D / Blocks / Cloud views |
+| 2026-12-22 | `run.sh map` is a toggle: first call starts mapping in the background (survives SSH logout), second call auto-saves `maps/map_<date>_<time>` and stops. Each node now runs in its own process group, so stopping also stops the programs `ros2 run` starts (before, TF publishers and the LiDAR driver were left running). Tested in the ROS 2 Jazzy container: 0 processes left after stop, stop in 3 s, Ctrl+C path clean. QUICKSTART.md added |
 
 ## References
 

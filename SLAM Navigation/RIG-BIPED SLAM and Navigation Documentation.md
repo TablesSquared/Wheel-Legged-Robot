@@ -140,12 +140,12 @@ If `/scan` shows about 10 Hz, installation is done. If not, see the debugging ta
 
 ## 2. Running
 
-All commands are run from `~/slam_nav`. Ctrl+C stops any mode. **One person always holds the RC remote: SWA = 0 stops the motors, SWA = 2 hands control to ROS 2.**
+All commands are run from `~/slam_nav`. `map` runs in the background until you run `./run.sh map` again; Ctrl+C stops the other modes. **One person always holds the RC remote: SWA = 0 stops the motors, SWA = 2 hands control to ROS 2.**
 
 | Command | What it does |
 |---|---|
 | `./run.sh lidar` | LiDAR and people/wall detector only |
-| `./run.sh map` | Builds a map, shown live in RViz2 |
+| `./run.sh map` | Starts mapping in the background; run it **again** to save the map and stop |
 | `./run.sh teleop` | Drive with the keyboard (second terminal) |
 | `./run.sh save <name>` | Saves the current map to `maps/<name>` |
 | `./run.sh nav <name>` | Navigates on a saved map |
@@ -167,10 +167,11 @@ The full checklist is in `README.md` section 4.2. `run.sh` also refuses to map o
 ### 2.2 Make a Map
 
 1. Place the robot at a known starting spot, SWA = 2.
-2. Terminal 1: `./run.sh map`. RViz2 opens and the map starts filling in.
-3. Terminal 2: `./run.sh teleop`. Drive **slowly** around the whole lab and finish back at the start, so the map joins up.
-4. Terminal 3: `./run.sh save lab`. This creates `maps/lab.yaml` and `maps/lab.pgm`.
-5. Ctrl+C in terminal 1.
+2. `./run.sh map`. Mapping starts in the background and prints the web view address [refer to 2.4]. You can close the SSH window; mapping keeps going.
+3. Drive **slowly** around the whole lab with the RC remote (or `./run.sh teleop` in a terminal) and finish back at the start, so the map joins up.
+4. `./run.sh map` again. It saves the map as `maps/map_<date>_<time>.pgm` and `.yaml`, then stops everything.
+
+To save under your own name while mapping, run `./run.sh save lab` before step 4.
 
 Open `maps/lab.pgm` to check it: walls black, free space white, unknown grey. If walls look doubled or bent, drive the lab again more slowly.
 

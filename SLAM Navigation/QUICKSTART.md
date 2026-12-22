@@ -59,18 +59,22 @@ cd ~/slam_nav
 ./run.sh map
 ```
 
-After a few seconds it prints a box like this:
+After about 10 seconds it prints:
 
 ```
+Starting mapping (up to 20 s)...
 WARNING: robot.fake_odom is true, map is only valid while the robot is still
 ================================================
  SLAM web view (open on any device on this network):
    http://192.168.42.167:8080
    http://RIG-BIPED.local:8080
 ================================================
+
+Mapping is running in the background (you can close this window).
+To save the map and stop:  ./run.sh map   (run it again)
 ```
 
-The warning is expected without the robot. **Leave this window open.** Closing it or pressing Ctrl+C stops everything.
+The warning is expected without the robot. Mapping now **keeps running on its own**, even if you close PowerShell. The same command turns it off again (Step 8).
 
 ## Step 5. Open the Web Page
 
@@ -126,20 +130,26 @@ On a phone the page looks like this:
 
 <img src="images/web-phone.png" width="260" alt="Web view on a phone">
 
-## Step 8. Save the Map
+## Step 8. Save and Stop
 
-Keep the first window running. Open a **second** PowerShell window, connect again (Step 1), then:
+When the map looks complete, run the **same command again** (connect with Step 1 first if you closed the window):
 
 ```bash
 cd ~/slam_nav
-./run.sh save lab1
+./run.sh map
 ```
 
-Replace `lab1` with any name (no spaces). The map is saved as two files in `~/slam_nav/maps/`: `lab1.pgm` (the picture) and `lab1.yaml` (its size and position).
+It prints:
 
-## Step 9. Stop
+```
+Mapping is running. Saving the map, then stopping...
+Map saved: /home/rig/slam_nav/maps/map_20261222_153000.pgm (+ .yaml)
+Mapping stopped.
+```
 
-Go back to the first window and press **Ctrl+C**. Everything stops within a few seconds. The web page then shows `lost connection to robot`.
+The map is two files in `~/slam_nav/maps/`, named with the date and time: the `.pgm` is the picture, the `.yaml` holds its size and position. The web page then shows `lost connection to robot`.
+
+**Want your own file name?** While mapping is still running, run `./run.sh save lab1` (any name, no spaces) before stopping.
 
 ---
 
@@ -156,8 +166,9 @@ It ends with `RESULT: E00` when everything is fine, or a code such as `E06`. Loo
 
 | Problem | Fix |
 |---|---|
-| The web page does not load | Step 4 must still be running. The laptop must be on the same Wi-Fi as the Pi. Use the address printed in Step 4 |
-| `lost connection to robot` | `run.sh` stopped. Start Step 4 again |
+| The web page does not load | Mapping must be running (Step 4). The laptop must be on the same Wi-Fi as the Pi. Use the address printed in Step 4 |
+| `lost connection to robot` | Mapping stopped. Start Step 4 again. If it stopped by itself, read `~/slam_nav/map.log` |
+| Not sure if mapping is still running | Open the web page. If it loads, mapping is running. Running `./run.sh map` would stop it |
 | No green dots | The LiDAR is not spinning or not plugged in. Unplug and replug its USB, then restart Step 4 |
 | Map smears or doubles | Moving too fast. Go slower (Step 6) |
 | Map is a mirror image of the room | Change `"ccw": true` to `"ccw": false` in `program_config_files/slam_config.json`, then restart |

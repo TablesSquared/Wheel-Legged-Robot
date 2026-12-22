@@ -36,8 +36,8 @@ Run (vendor base node must already be running: `ros2 run wheeled_legged_pkg wl_b
 
 ```bash
 ./run.sh lidar    # check LiDAR only
-./run.sh map      # drive around to build the map
-./run.sh save     # save the map
+./run.sh map      # start mapping in the background, then drive around
+./run.sh map      # run again: saves maps/map_<date>_<time> and stops
 ./run.sh nav      # navigate on the saved map
 ```
 
