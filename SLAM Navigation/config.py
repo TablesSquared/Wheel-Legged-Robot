@@ -28,7 +28,7 @@ DEFAULTS = {
         'gap': 0.10, 'leg_min': 0.05, 'leg_max': 0.25, 'pair_max': 0.50,
         'wall_min': 0.60, 'wall_max_bend': 0.05,
     },
-    'slam': {'max_range': 12.0, 'map_update_interval': 1.0, 'min_travel': 0.2},
+    'slam': {'resolution': 0.025, 'max_range': 12.0, 'map_update_interval': 1.0, 'min_travel': 0.0, 'scan_interval': 0.2},
     'display': {'rviz': True, 'web': True, 'web_port': 8080},
     'paths': {'ldlidar_ws': '~/ldlidar_ws', 'maps_dir': 'maps'},
 }
@@ -90,9 +90,11 @@ def _check(c):
         num(f'detector.{k}', D[k], 0.001, 5.0)
     if D['leg_min'] >= D['leg_max']:
         raise ConfigError('"detector.leg_min" must be smaller than "detector.leg_max"')
+    num('slam.resolution', c['slam']['resolution'], 0.01, 0.2)
     num('slam.max_range', c['slam']['max_range'], 1.0, 40.0)
     num('slam.map_update_interval', c['slam']['map_update_interval'], 0.2, 30.0)
     num('slam.min_travel', c['slam']['min_travel'], 0.0, 2.0)
+    num('slam.scan_interval', c['slam']['scan_interval'], 0.05, 2.0)
     flag('display.rviz', c['display']['rviz'])
     flag('display.web', c['display']['web'])
     num('display.web_port', c['display']['web_port'], 1024, 65535)
@@ -134,8 +136,8 @@ def shell_vars(c):
         'MAX_VX': c['speed']['nav_max_vx'], 'MAX_WZ': c['speed']['nav_max_wz'],
         'TELEOP_SPEED': c['speed']['teleop_speed'], 'TELEOP_TURN': c['speed']['teleop_turn'],
         'DETECTOR': b(c['detector']['enabled']), 'RVIZ': b(c['display']['rviz']),
-        'SLAM_RANGE': c['slam']['max_range'], 'SLAM_UPDATE': c['slam']['map_update_interval'],
-        'SLAM_TRAVEL': c['slam']['min_travel'],
+        'SLAM_RES': c['slam']['resolution'], 'SLAM_RANGE': c['slam']['max_range'], 'SLAM_UPDATE': c['slam']['map_update_interval'],
+        'SLAM_TRAVEL': c['slam']['min_travel'], 'SLAM_SCAN_DT': c['slam']['scan_interval'],
         'WEB': b(c['display']['web']), 'WEB_PORT': c['display']['web_port'],
         'LDLIDAR_WS': os.path.expanduser(c['paths']['ldlidar_ws']), 'MAPS_DIR': maps,
     }

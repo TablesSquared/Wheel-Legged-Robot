@@ -16,37 +16,58 @@ PAGE = b"""<!doctype html>
 <title>RIG-BIPED SLAM view</title>
 <style>
 html,body{margin:0;height:100%;background:#1e1e1e;color:#ddd;font:14px sans-serif;overflow:hidden}
-#bar{position:fixed;top:0;left:0;right:0;padding:6px 10px;background:#000a}
-canvas{display:block;width:100%;height:100%}
+#bar{position:fixed;top:0;left:0;right:0;padding:6px 10px;background:#000a;z-index:1}
+#bar button{background:#333;color:#ddd;border:1px solid #555;border-radius:4px;padding:3px 10px;margin-right:4px;cursor:pointer}
+#bar button.on{background:#0aa;color:#000;border-color:#0ff}
+canvas{display:block;width:100%;height:100%;touch-action:none}
 .k{display:inline-block;width:10px;height:10px;margin:0 4px 0 12px}
+#hint{position:fixed;bottom:6px;left:10px;color:#888;font-size:12px}
 </style></head><body>
-<div id="bar"><b>RIG-BIPED</b> <span id="info">connecting...</span>
-<span class="k" style="background:#3c3"></span>scan<span class="k" style="background:#f33"></span>person
+<div id="bar"><b>RIG-BIPED</b>
+<button data-v="2d">2D map</button><button data-v="blocks">Blocks</button><button data-v="cloud">Cloud</button>
+<span id="info">connecting...</span>
+<span class="k" style="background:#0ff"></span>LiDAR<span class="k" style="background:#3c3"></span>scan<span class="k" style="background:#f33"></span>person
 <span class="k" style="background:#39f"></span>wall<span class="k" style="background:#fc0"></span>path</div>
-<canvas id="c"></canvas>
+<canvas id="c"></canvas><div id="hint"></div>
 <script>
-const cv=document.getElementById('c'),g=cv.getContext('2d'),info=document.getElementById('info');
-let st=null,mapVer=-1,mapImg=null,fails=0;
+const cv=document.getElementById('c'),g=cv.getContext('2d'),info=document.getElementById('info'),hint=document.getElementById('hint');
+let st=null,mapVer=-1,mapImg=null,fails=0,occ=[],blocks=[],blockSet=new Set(),floor=[],view='2d';
+const BS=0.05,BH=0.5,FT=0.25;  // block size m, visual block height m (2D LiDAR has no height), floor tile m
+const cam={yaw:-0.6,pitch:0.8,dist:0,tx:0,ty:0};
+try{view=localStorage.getItem('view')||'2d';}catch(e){}
+function setView(v){view=v;try{localStorage.setItem('view',v);}catch(e){}
+  for(const b of document.querySelectorAll('#bar button'))b.className=b.dataset.v===v?'on':'';
+  hint.textContent=v==='2d'?'':'drag to orbit, scroll or pinch to zoom'+(v==='blocks'?' (block height is visual only)':'');draw();}
+for(const b of document.querySelectorAll('#bar button'))b.onclick=()=>setView(b.dataset.v);
+function buildMap(b){
+  const m=st.map,w=m.w,h=m.h,off=document.createElement('canvas');off.width=w;off.height=h;
+  const im=off.getContext('2d').createImageData(w,h);occ=[];const bset=new Set(),fcount=new Map();
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=b[y*w+x],i=((h-1-y)*w+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;
+    const wx=m.ox+(x+0.5)*m.res,wy=m.oy+(y+0.5)*m.res;
+    if(v<64){occ.push([wx,wy]);bset.add(Math.floor(wx/BS)+','+Math.floor(wy/BS));}
+    else if(v>200){const key=Math.floor(wx/FT)+','+Math.floor(wy/FT);fcount.set(key,(fcount.get(key)||0)+1);}}
+  off.getContext('2d').putImageData(im,0,0);mapImg=off;
+  blockSet=bset;blocks=[...bset].map(s=>s.split(',').map(Number));
+  const need=(FT/m.res)*(FT/m.res)*0.5;floor=[];for(const [key,n] of fcount)if(n>=need)floor.push(key.split(',').map(Number));
+  if(!cam.dist){cam.tx=m.ox+w*m.res/2;cam.ty=m.oy+h*m.res/2;cam.dist=Math.max(w,h)*m.res*1.1;}
+}
 async function poll(){
   try{
     const r=await fetch('state.json',{cache:'no-store'});st=await r.json();fails=0;
     if(st.map&&st.map.ver!==mapVer){
-      const b=new Uint8Array(await (await fetch('map.bin?v='+st.map.ver,{cache:'no-store'})).arrayBuffer());
-      const w=st.map.w,h=st.map.h,off=document.createElement('canvas');off.width=w;off.height=h;
-      const im=off.getContext('2d').createImageData(w,h);
-      for(let y=0;y<h;y++)for(let x=0;x<w;x++){const v=b[(h-1-y)*w+x],i=(y*w+x)*4;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255;}
-      off.getContext('2d').putImageData(im,0,0);mapImg=off;mapVer=st.map.ver;
-    }
-    info.textContent='frame '+st.frame+' | people '+st.people.length+' | '+(st.map?'map '+st.map.w+'x'+st.map.h:'no map yet');
+      buildMap(new Uint8Array(await (await fetch('map.bin?v='+st.map.ver,{cache:'no-store'})).arrayBuffer()));mapVer=st.map.ver;}
+    info.textContent='frame '+st.frame+' | people '+st.people.length+' | '+(st.map?'map '+st.map.w+'x'+st.map.h+' @ '+st.map.res+' m':'no map yet');
   }catch(e){if(++fails>2)info.textContent='lost connection to robot';}
   draw();setTimeout(poll,500);
 }
-function draw(){
-  const W=cv.width=innerWidth,H=cv.height=innerHeight;g.fillStyle='#1e1e1e';g.fillRect(0,0,W,H);
+function frame(){const d=devicePixelRatio||1,W=innerWidth,H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);return [W,H];}
+function draw(){if(view==='2d')draw2d();else draw3d();}
+function draw2d(){
+  const [W,H]=frame();g.fillStyle='#1e1e1e';g.fillRect(0,0,W,H);
   if(!st)return;
   let x0,y0,x1,y1;
   if(st.map&&mapImg){const m=st.map;x0=m.ox;y0=m.oy;x1=m.ox+m.w*m.res;y1=m.oy+m.h*m.res;}
-  else{const c=st.robot||[0,0,0];x0=c[0]-5;x1=c[0]+5;y0=c[1]-5;y1=c[1]+5;}
+  else{const c=st.lidar||st.robot||[0,0,0];x0=c[0]-5;x1=c[0]+5;y0=c[1]-5;y1=c[1]+5;}
   const k=Math.min(W/(x1-x0),(H-30)/(y1-y0))*0.95,cx=(x0+x1)/2,cy=(y0+y1)/2;
   const X=x=>W/2+(x-cx)*k,Y=y=>(H+30)/2-(y-cy)*k;
   if(st.map&&mapImg){g.imageSmoothingEnabled=false;g.drawImage(mapImg,X(x0),Y(y1),(x1-x0)*k,(y1-y0)*k);}
@@ -54,12 +75,69 @@ function draw(){
   g.strokeStyle='rgba(60,150,255,.6)';g.lineWidth=1.5;for(const w of st.walls){g.beginPath();g.moveTo(X(w[0]),Y(w[1]));g.lineTo(X(w[2]),Y(w[3]));g.stroke();}
   g.strokeStyle='rgba(255,90,90,.6)';g.lineWidth=1.5;for(const p of st.people){g.beginPath();g.arc(X(p[0]),Y(p[1]),4,0,7);g.stroke();}
   if(st.path.length){g.strokeStyle='#fc0';g.lineWidth=2;g.beginPath();st.path.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke();}
-  if(st.robot){const [rx,ry,ra]=st.robot,s=Math.max(8,0.25*k);g.fillStyle='#fff';g.beginPath();
+  if(st.lidar){const [lx,ly,la]=st.lidar,px=X(lx),py=Y(ly);g.strokeStyle='#0ff';g.lineWidth=2;g.beginPath();g.arc(px,py,7,0,7);g.stroke();
+    g.beginPath();g.moveTo(px,py);g.lineTo(px+16*Math.cos(la),py-16*Math.sin(la));g.stroke();g.fillStyle='#0ff';g.font='12px sans-serif';g.fillText('LiDAR',px+10,py+18);}
+  if(st.robot&&!st.lidar){const [rx,ry,ra]=st.robot,s=Math.max(8,0.25*k);g.fillStyle='#fff';g.beginPath();
     g.moveTo(X(rx)+s*Math.cos(ra),Y(ry)-s*Math.sin(ra));
     g.lineTo(X(rx)+s*0.6*Math.cos(ra+2.5),Y(ry)-s*0.6*Math.sin(ra+2.5));
     g.lineTo(X(rx)+s*0.6*Math.cos(ra-2.5),Y(ry)-s*0.6*Math.sin(ra-2.5));g.fill();}
 }
-addEventListener('resize',draw);poll();
+// [cheesecake] 3D: orbit camera around (tx,ty), perspective projection onto the canvas
+function projector(W,H){
+  const c=Math.cos(cam.yaw),s=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),F=H*0.9,d=cam.dist||10;
+  const P=(x,y,z)=>{const dx=x-cam.tx,dy=y-cam.ty,x1=dx*c+dy*s,y1=-dx*s+dy*c,dep=y1*cp-z*sp+d;
+    return dep<0.05?null:[W/2+F*x1/dep,(H+30)/2-F*(y1*sp+z*cp)/dep,dep];};
+  return [P,cam.tx+d*cp*s,cam.ty-d*cp*c,F];
+}
+function poly(P,pts,fill){const q=pts.map(p=>P(...p));if(q.some(v=>!v))return;g.fillStyle=fill;g.beginPath();g.moveTo(q[0][0],q[0][1]);for(let i=1;i<q.length;i++)g.lineTo(q[i][0],q[i][1]);g.closePath();g.fill();}
+function marker3d(P){
+  if(st.path.length){g.strokeStyle='#fc0';g.lineWidth=2;g.beginPath();let on=false;for(const p of st.path){const q=P(p[0],p[1],0.02);if(!q)continue;on?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);on=true;}g.stroke();}
+  g.fillStyle='rgba(255,90,90,.7)';for(const p of st.people){const q=P(p[0],p[1],0.05);if(q)g.fillRect(q[0]-2,q[1]-2,4,4);}
+  if(st.lidar){const [lx,ly,la]=st.lidar,a=P(lx,ly,0),b=P(lx,ly,0.3),h=P(lx+0.3*Math.cos(la),ly+0.3*Math.sin(la),0.3);
+    if(a&&b&&h){g.strokeStyle='#0ff';g.lineWidth=2;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.lineTo(h[0],h[1]);g.stroke();
+      g.fillStyle='#0ff';g.beginPath();g.arc(b[0],b[1],5,0,7);g.fill();g.font='12px sans-serif';g.fillText('LiDAR',b[0]+8,b[1]-6);}}
+}
+function hue(t){return 'hsl('+(190-190*Math.min(1,Math.max(0,t)))+',90%,55%)';}
+function draw3d(){
+  const [W,H]=frame();g.fillStyle=view==='cloud'?'#05070a':'#15181c';g.fillRect(0,0,W,H);
+  if(!st||!st.map){g.fillStyle='#888';g.fillText('waiting for the SLAM map (./run.sh map)',20,60);return;}
+  const [P,cx,cy,F]=projector(W,H),L=st.lidar||[cam.tx,cam.ty,0],m=st.map;
+  // [cheesecake] 1 m floor grid
+  g.strokeStyle=view==='cloud'?'rgba(0,200,255,.08)':'rgba(255,255,255,.06)';g.lineWidth=1;
+  const gx0=Math.floor(m.ox),gy0=Math.floor(m.oy),gx1=Math.ceil(m.ox+m.w*m.res),gy1=Math.ceil(m.oy+m.h*m.res);
+  for(let x=gx0;x<=gx1;x++){const a=P(x,gy0,0),b=P(x,gy1,0);if(a&&b){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}}
+  for(let y=gy0;y<=gy1;y++){const a=P(gx0,y,0),b=P(gx1,y,0);if(a&&b){g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}}
+  if(view==='blocks'){
+    for(const [i,j] of floor)poly(P,[[i*FT,j*FT,0],[(i+1)*FT,j*FT,0],[(i+1)*FT,(j+1)*FT,0],[i*FT,(j+1)*FT,0]],'#24303a');
+    const far=Math.max(m.w,m.h)*m.res/2||5;
+    const list=blocks.map(([i,j])=>{const x=(i+0.5)*BS,y=(j+0.5)*BS;return [i,j,(x-cx)**2+(y-cy)**2,Math.hypot(x-L[0],y-L[1])/far];}).sort((a,b)=>b[2]-a[2]);
+    for(const [i,j,,t] of list){const x0=i*BS,x1=x0+BS,y0=j*BS,y1=y0+BS,hh=190-150*Math.min(1,t);
+      if(cx<x0&&!blockSet.has((i-1)+','+j))poly(P,[[x0,y0,0],[x0,y1,0],[x0,y1,BH],[x0,y0,BH]],'hsl('+hh+',45%,30%)');
+      if(cx>x1&&!blockSet.has((i+1)+','+j))poly(P,[[x1,y0,0],[x1,y1,0],[x1,y1,BH],[x1,y0,BH]],'hsl('+hh+',45%,30%)');
+      if(cy<y0&&!blockSet.has(i+','+(j-1)))poly(P,[[x0,y0,0],[x1,y0,0],[x1,y0,BH],[x0,y0,BH]],'hsl('+hh+',45%,40%)');
+      if(cy>y1&&!blockSet.has(i+','+(j+1)))poly(P,[[x0,y1,0],[x1,y1,0],[x1,y1,BH],[x0,y1,BH]],'hsl('+hh+',45%,40%)');
+      poly(P,[[x0,y0,BH],[x1,y0,BH],[x1,y1,BH],[x0,y1,BH]],'hsl('+hh+',55%,58%)');}
+  }else{
+    const far=Math.max(m.w,m.h)*m.res/2||5;g.globalCompositeOperation='lighter';
+    for(const p of occ){const q=P(p[0],p[1],0);if(!q)continue;const sz=Math.min(4,Math.max(1,F*0.012/q[2]));
+      g.fillStyle=hue(Math.hypot(p[0]-L[0],p[1]-L[1])/far);g.fillRect(q[0]-sz/2,q[1]-sz/2,sz,sz);}
+    g.fillStyle='rgba(255,255,255,.9)';for(const p of st.scan){const q=P(p[0],p[1],0.01);if(q)g.fillRect(q[0]-1,q[1]-1,2,2);}
+    g.globalCompositeOperation='source-over';
+  }
+  marker3d(P);
+}
+// [cheesecake] orbit/zoom input (mouse and touch)
+let drag=null,pinch=0,queued=false;
+function redraw(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw();});}}
+cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('pointermove',e=>{if(!drag||view==='2d'||pinch)return;cam.yaw-=(e.clientX-drag[0])*0.008;
+  cam.pitch=Math.min(1.5,Math.max(0.15,cam.pitch+(e.clientY-drag[1])*0.006));drag=[e.clientX,e.clientY];redraw();});
+cv.addEventListener('wheel',e=>{if(view==='2d')return;e.preventDefault();cam.dist*=e.deltaY>0?1.12:1/1.12;redraw();},{passive:false});
+cv.addEventListener('touchmove',e=>{if(e.touches.length!==2||view==='2d')return;const t=e.touches,dd=Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  if(pinch)cam.dist*=pinch/dd;pinch=dd;redraw();},{passive:true});
+cv.addEventListener('touchend',()=>pinch=0);
+addEventListener('resize',draw);setView(view);poll();
 </script></body></html>"""
 
 
@@ -184,7 +262,7 @@ def main():
         def on_map(self, m):
             i = m.info
             self.map_ver += 1
-            self.map_meta = {'ver': self.map_ver, 'w': i.width, 'h': i.height, 'res': i.resolution,
+            self.map_meta = {'ver': self.map_ver, 'w': i.width, 'h': i.height, 'res': round(i.resolution, 4),
                              'ox': i.origin.position.x, 'oy': i.origin.position.y}
             self.map_bin = map_grey(m.data)
 
@@ -216,12 +294,13 @@ def main():
         def tick(self):
             # [cheesecake] fixed frame: map while SLAM/AMCL runs, else odom, else the robot itself (lidar mode)
             fixed = next((f for f in ('map', 'odom') if self.tf.can_transform(f, base, Time())), base)
-            snap = {'frame': fixed, 'robot': None, 'scan': [], 'people': [], 'walls': [], 'path': [], 'map': None}
+            snap = {'frame': fixed, 'robot': None, 'lidar': None, 'scan': [], 'people': [], 'walls': [], 'path': [], 'map': None}
             r = self.xf(fixed, base)
             if r:
                 snap['robot'] = [round(v, 3) for v in r]
             if self.scan and (t := self.xf(fixed, self.scan[0])):
                 snap['scan'] = to_frame(self.scan[1], *t)
+                snap['lidar'] = [round(v, 3) for v in t]
             for fr, x, y in self.people or []:
                 if (t := self.xf(fixed, fr)):
                     snap['people'] += to_frame([(x, y)], *t)

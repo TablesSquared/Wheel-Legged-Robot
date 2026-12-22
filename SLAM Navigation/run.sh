@@ -108,8 +108,10 @@ case "${1:-}" in
     # [cheesecake] fake odom never moves, so slam_toolbox must take every scan and track by scan matching alone
     [ "$FAKE_ODOM" = "1" ] && travel=0.0
     active="$HERE/config/.slam_params_active.yaml"
-    sed -E -e "s/^(\s*max_laser_range:).*/\1 $SLAM_RANGE/" \
+    sed -E -e "s/^(\s*resolution:).*/\1 $SLAM_RES/" \
+      -e "s/^(\s*max_laser_range:).*/\1 $SLAM_RANGE/" \
       -e "s/^(\s*map_update_interval:).*/\1 $SLAM_UPDATE/" \
+      -e "s/^(\s*minimum_time_interval:).*/\1 $SLAM_SCAN_DT/" \
       -e "s/^(\s*minimum_travel_(distance|heading):).*/\1 $travel/" \
       "$HERE/config/slam_params.yaml" > "$active"
     spawn ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false slam_params_file:="$active"
