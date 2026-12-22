@@ -1,0 +1,70 @@
+RIG-BIPED SLAM + NAVIGATION - INSTALL STEPS
+===========================================
+Target: Raspberry Pi, Ubuntu 24.04, ROS 2 Jazzy, LDROBOT STL-19P lidar.
+Full explanation: README.md in this folder. Section numbers below refer to it.
+
+1. COPY THIS FOLDER TO THE PI
+   From the laptop (replace the user name and IP with the Pi's; find the IP with
+   "hostname -I" on the Pi):
+      scp -r "SLAM Navigation" student@192.168.1.50:~/slam_nav
+   (or git clone / USB stick). Then on the Pi:
+      cd ~/slam_nav
+      sed -i 's/\r$//' *.sh *.py    <- fixes Windows line endings; harmless otherwise
+      chmod +x install.sh run.sh scan_objects.py config.py
+
+2. WIRE THE LIDAR
+   STL-19P -> its USB-UART adapter -> Pi USB port. Lidar needs 5 V.
+   Find the adapter's stable name:
+      ls -l /dev/serial/by-id/
+   The ESP32 RS485 adapter is also listed there. Pick the lidar one
+   (unplug it, run ls again, see which entry disappears).
+
+3. CONFIGURE  ->  edit program_config_files/slam_config.json  (JSON: keep quotes, commas, brackets)
+   "port": "/dev/serial/by-id/usb-...-if00-port0"   <- in "lidar", full path from step 2
+   "base_frame": "base_link"                        <- in "robot", frame the odometry uses (README 4.2 a)
+   "tf": [0.0, 0.0, 0.18, 0.0, 0.0, 0.0]            <- in "lidar", measured position: x y z (m) yaw pitch roll (rad)
+   Leave the "speed" values at their low defaults for the first runs.
+   Check the file:  python3 config.py --shell program_config_files/slam_config.json
+   Second robot? Copy the file and add --config <file> to every install.sh / run.sh command.
+   Set base_frame before step 4: install.sh writes it into the param files.
+
+4. INSTALL
+   ./install.sh               (no desktop on the Pi? use: ./install.sh --desktop)
+   Log out and back in afterwards (serial permission).
+
+5. TEST THE LIDAR
+   ./run.sh lidar
+   second terminal:  ros2 topic hz /scan        -> about 10 Hz
+                     ros2 topic echo /people_count
+
+6. SAFETY GATE - REQUIRED BEFORE THE ROBOT MOVES ON ITS OWN (README 4.2)
+   This is a summary. Do the FULL checklist in README 4.2 a-c.
+   a) TF tree: start wl_base_node and ./run.sh lidar, then
+         ros2 run tf2_tools view_frames      -> open the PDF: odom -> <BASE_FRAME> -> base_laser
+   b) Bench test, wheels off the ground, RC remote SWA = 2:
+         ros2 topic pub --rate 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}}"
+      - wheels turn forward; with "{angular: {z: 0.3}}" the robot turns left
+      - Ctrl+C the publisher: wheels stop within 0.5 s   <- if not, STOP: the base needs a command timeout
+      - Ctrl+C wl_base_node while commanding: motors stop
+      - SWA = 0 stops the motors
+      - push the robot 1 m: odometry changes by ~1 m
+   c) Tick the safety items in README section 9 with the date.
+   run.sh refuses to map without odometry (unless fake_odom is true), and refuses to
+   navigate without real odometry and a /cmd_vel subscriber. Those checks do not
+   replace this test.
+   "fake_odom": true (in "robot") = bench-only mapping test without odometry
+   (robot must stay still; nav mode refuses to run with it).
+
+7. MAKE A MAP (the "calibration scan")
+   ./run.sh map                       RViz2 opens on the Pi
+   second terminal: ./run.sh teleop   drive slowly around the whole lab, end at the start point
+   third terminal:  ./run.sh save lab
+   -> creates maps/lab.yaml + maps/lab.pgm. Then stop map mode with Ctrl+C.
+
+8. NAVIGATE
+   ./run.sh nav lab
+   In RViz2: "2D Pose Estimate" = click where the robot is and drag its heading.
+             "Nav2 Goal"        = click the destination.
+
+SAFETY: one person always holds the RC remote. SWA = 0 stops the motors.
+SWA must be at 2 (ROS 2 control) for teleop and navigation.

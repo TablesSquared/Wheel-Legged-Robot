@@ -1,1 +1,47 @@
-# BIPED
+# BIPED (RIG-BIPED wheel-legged robot)
+
+Wheel-legged robot: Raspberry Pi (Ubuntu 24.04, ROS 2 Jazzy) + ESP32 balance controller.
+
+## Repo layout
+
+| Folder | What it is |
+|---|---|
+| `_base/` | Original vendor program and files, unedited (firmware, ROS 2 package `wheeled_legged_pkg`, URDF, STL, manuals). Both copies as found. |
+| `SLAM Navigation/` | Our code: LiDAR (LDROBOT STL-19P) + slam_toolbox mapping + Nav2 navigation + people/wall detector. Launches ROS nodes on top of the vendor `wl_base_node`. |
+| `Charging Dock/` | Pogo-pin charging dock design: README + BOM. Design only, not built. |
+| `docs/` | Pi SSH note, old LiDAR install guide (superseded by `SLAM Navigation/README.md`). |
+
+## Install on the robot (SLAM + navigation)
+
+```bash
+git clone https://github.com/TablesSquared/BIPED.git
+cd BIPED/"SLAM Navigation"
+nano program_config_files/slam_config.json   # set lidar.port, check lidar.tf / lidar.ccw
+chmod +x run.sh install.sh config.py scan_objects.py
+./install.sh
+# log out and back in once (dialout group)
+```
+
+Run (vendor base node must already be running: `ros2 run wheeled_legged_pkg wl_base_node`, remote SWA = 2):
+
+```bash
+./run.sh lidar    # check LiDAR only
+./run.sh map      # drive around to build the map
+./run.sh save     # save the map
+./run.sh nav      # navigate on the saved map
+```
+
+Full steps: `SLAM Navigation/install.txt`. Handover doc: `SLAM Navigation/README.md`.
+
+## Interface between the two halves
+
+From `_base/电机版轮足开源资料/3.ROS2包/wheeled_legged_pkg/src/wl_base_node.cpp`:
+
+| Topic / frame | Direction | Type |
+|---|---|---|
+| `/cmd_vel` | Nav2 to base | `geometry_msgs/Twist` |
+| `/odom` | base to Nav2 | `nav_msgs/Odometry` |
+| TF `odom` to `base_link` | base | broadcast |
+| `/imu/data` | base | `sensor_msgs/Imu` |
+
+`robot.base_frame` in `slam_config.json` must stay `base_link` to match.

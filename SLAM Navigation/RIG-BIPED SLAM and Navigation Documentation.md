@@ -1,0 +1,223 @@
+---
+type: project
+tags: [robot, ros2, slam, nav2, documentation, handover]
+created: 2026-12-22
+updated: 2026-12-22
+sources: 0
+---
+
+# RIG-BIPED SLAM and Navigation Documentation
+
+| | |
+|---|---|
+| **For** | Students taking over the RIG-BIPED wheel-legged robot; assumes basic Linux and ROS 2 |
+| **Platform** | Raspberry Pi, Ubuntu 24.04, ROS 2 Jazzy |
+| **LiDAR** | LDROBOT STL-19P (LD19 protocol, 230400 baud) |
+| **Version** | v1, 22 Dec 2026 |
+| **Owner** | [NAME] |
+
+This document covers installing, running and extending the mapping and navigation system for the [[Wheel-Legged Robot]]. The robot builds a map of the lab with the LiDAR, saves it, and then navigates to points clicked on that map, while avoiding walls and people. Everything is viewed in RViz2 on the Pi's own screen.
+
+> [!warning] Status
+> The software has been written and reviewed but **not yet run on the robot**. Two things on the robot base are still unconfirmed: whether `wl_base_node` publishes odometry, and whether it accepts velocity commands on `/cmd_vel` [refer to 3.4]. Mapping and navigation depend on both.
+
+**Where to start**
+- Setting up a new Pi? → [1. Installation](#1-installation)
+- Pi already set up and you want to map or drive? → [2. Running](#2-running)
+- Changing or adding features? → [3. System Explanation](#3-system-explanation)
+
+The longer reference (debugging table, tuning, review history) is in `README.md` in the same folder.
+
+## Contents
+1. [Installation](#1-installation)
+2. [Running](#2-running)
+3. [System Explanation](#3-system-explanation)
+
+---
+
+## 1. Installation
+
+Done once per Pi. Takes about 20–30 min, mostly downloads.
+
+### 1.1 Copy the Folder to the Pi
+
+From the laptop (replace the user name and IP; `hostname -I` on the Pi shows the IP):
+
+```bash
+scp -r "SLAM Navigation" student@192.168.1.50:~/slam_nav
+```
+
+Then on the Pi:
+
+```bash
+cd ~/slam_nav
+sed -i 's/\r$//' *.sh *.py   # [cheesecake] removes Windows line endings
+chmod +x install.sh run.sh scan_objects.py config.py
+```
+
+### 1.2 Connect the LiDAR
+
+Plug the STL-19P into the Pi through its USB-UART adapter (the LiDAR runs on 5 V). Then find its port:
+
+```bash
+ls -l /dev/serial/by-id/
+```
+
+The robot's ESP32 adapter (USB-RS485) also shows up here. To tell them apart, unplug the LiDAR, run the command again, and see which entry disappears. Always use this `by-id` path, not `/dev/ttyUSB0`, because the two adapters can swap numbers after a reboot.
+
+### 1.3 Edit the Settings
+
+Open `program_config_files/slam_config.json` and set (JSON: keep the quotes, commas and brackets):
+
+| Setting | What to put | Example |
+|---|---|---|
+| `lidar.port` | The `by-id` path from 1.2 | `"/dev/serial/by-id/usb-Silicon_Labs_CP2102_...-if00-port0"` |
+| `robot.base_frame` | The frame the robot's odometry uses (usually `base_link`) | `"base_link"` |
+| `lidar.tf` | Where the LiDAR sits on the robot: x y z (m), yaw pitch roll (rad) | `[0.0, 0.0, 0.18, 0.0, 0.0, 0.0]` |
+
+Check the file with `python3 config.py --shell program_config_files/slam_config.json`: it prints the settings, or an error naming any misspelt key or bad value. Other settings (detector thresholds, RViz on/off, map folder) are listed in `README.md` section 3.
+
+Leave the speed settings (`speed.nav_max_vx` 0.15 m/s, `speed.teleop_speed` 0.1 m/s) at their defaults for the first runs. Set `robot.base_frame` before 1.4, because the installer writes it into the Nav2 and SLAM settings files.
+
+### 1.4 Run the Installer
+
+```bash
+./install.sh             # [cheesecake] add --desktop if the Pi has no desktop yet
+```
+
+This installs slam_toolbox, Nav2, RViz2 and keyboard teleop, then downloads and builds the LiDAR driver. **Log out and back in** afterwards so the serial port permission takes effect.
+
+### 1.5 Check It Works
+
+```bash
+./run.sh lidar
+ros2 topic hz /scan      # [cheesecake] in a second terminal; should read about 10 Hz
+```
+
+If `/scan` shows about 10 Hz, installation is done. If not, see the debugging table in `README.md`.
+
+[Back to contents](#contents)
+
+---
+
+## 2. Running
+
+All commands are run from `~/slam_nav`. Ctrl+C stops any mode. **One person always holds the RC remote: SWA = 0 stops the motors, SWA = 2 hands control to ROS 2.**
+
+| Command | What it does |
+|---|---|
+| `./run.sh lidar` | LiDAR and people/wall detector only |
+| `./run.sh map` | Builds a map, shown live in RViz2 |
+| `./run.sh teleop` | Drive with the keyboard (second terminal) |
+| `./run.sh save <name>` | Saves the current map to `maps/<name>` |
+| `./run.sh nav <name>` | Navigates on a saved map |
+
+### 2.1 Safety Check (First Time Only)
+
+Before the robot ever moves on its own, prove that it stops when it should. With `wl_base_node` running, the wheels off the ground and SWA = 2:
+
+```bash
+ros2 topic pub --rate 10 /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.05}}"
+```
+
+1. The wheels should turn forward.
+2. Press Ctrl+C on that command; the wheels must stop within 0.5 s. If they keep turning, **stop here**: the base needs a command timeout before anything else.
+3. Switch SWA to 0; the motors must stop.
+
+The full checklist is in `README.md` section 4.2. `run.sh` also refuses to map or navigate if odometry or `/cmd_vel` is missing.
+
+### 2.2 Make a Map
+
+1. Place the robot at a known starting spot, SWA = 2.
+2. Terminal 1: `./run.sh map`. RViz2 opens and the map starts filling in.
+3. Terminal 2: `./run.sh teleop`. Drive **slowly** around the whole lab and finish back at the start, so the map joins up.
+4. Terminal 3: `./run.sh save lab`. This creates `maps/lab.yaml` and `maps/lab.pgm`.
+5. Ctrl+C in terminal 1.
+
+Open `maps/lab.pgm` to check it: walls black, free space white, unknown grey. If walls look doubled or bent, drive the lab again more slowly.
+
+[SCREENSHOT: RViz2 during mapping]
+
+### 2.3 Navigate
+
+1. `./run.sh nav lab`. RViz2 opens with the saved map.
+2. Click **2D Pose Estimate**, then click where the robot actually is and drag in the direction it faces.
+3. Click **Nav2 Goal**, then click the destination. The robot plans a route and drives it, going around anything new the LiDAR sees.
+
+To see detected people (red) and walls (blue) in RViz2: **Add → By topic → `/scan_objects` → MarkerArray**.
+
+[SCREENSHOT: RViz2 during navigation with a goal set]
+
+[Back to contents](#contents)
+
+---
+
+## 3. System Explanation
+
+This section is for whoever extends the system next.
+
+### 3.1 How the Parts Connect
+
+```mermaid
+flowchart LR
+  L[STL-19P LiDAR] -- /scan --> S[slam_toolbox<br/>map mode]
+  L -- /scan --> N[Nav2<br/>nav mode]
+  L -- /scan --> P[scan_objects.py<br/>people/walls]
+  S -- /map --> R[RViz2 on Pi]
+  P -- markers --> R
+  N -- /cmd_vel --> B[wl_base_node]
+  B -- odometry --> S
+  B -- odometry --> N
+  B -- RS485 2 Mbaud --> E[ESP32 + motors]
+```
+
+*Figure 1. Data flow between the LiDAR, mapping, navigation and the robot base.*
+
+- **Mapping (slam_toolbox)** matches each LiDAR scan against the map so far and works out where the robot is while drawing the map.
+- **Navigation (Nav2)** loads the saved map, locates the robot on it (AMCL), plans a route, and sends speed commands on `/cmd_vel`.
+- **Obstacle avoidance** comes from Nav2's costmaps, which treat every LiDAR point as an obstacle. People and walls are avoided even without the detector.
+- **The detector (`scan_objects.py`)** only labels things for display. It splits each scan into clusters; a cluster 5–25 cm wide is a leg, two legs within 50 cm are one person, and a straight cluster longer than 60 cm is a wall.
+
+### 3.2 Files
+
+| File | Purpose | Change it when |
+|---|---|---|
+| `program_config_files/slam_config.json` | All robot settings: LiDAR, frames, speeds, detector, RViz, paths | Setting up or tuning the robot; copy it for another robot and use `--config` |
+| `config.py` | Loads and checks the settings file | Adding a new setting |
+| `config/nav2_params.yaml` | Nav2 settings (made by the installer) | Tuning navigation [refer to 3.3] |
+| `config/slam_params.yaml` | Mapping settings (made by the installer) | Maps come out poor |
+| `run.sh` | Starts each mode, checks odometry and `/cmd_vel` first | Adding a new mode or node |
+| `install.sh` | One-time install; safe to run again | Adding a package |
+| `scan_objects.py` | People/wall detector | Changing detection; thresholds are at the top |
+| `maps/` | Saved maps | Generated |
+
+### 3.3 Tuning Before Real Use
+
+In `config/nav2_params.yaml`, set `robot_radius` (both costmaps) to half the robot's widest size plus 5 cm, and `inflation_radius` about 20–30 cm larger. Raise speeds slowly from the 0.15 m/s cap; a balancing robot tips if commands change too quickly.
+
+### 3.4 Open Items
+
+| Item | Why it matters |
+|---|---|
+| Does `wl_base_node` publish odometry (`odom -> base_link`)? | Mapping and navigation both need it. If not, add wheel-encoder odometry to the base node. |
+| Does `wl_base_node` subscribe to `/cmd_vel`? | Nav2 drives the robot through it. If not, write a small bridge node that turns `/cmd_vel` into wheel commands. |
+| Does the STL-19P work in the driver's LD19 mode? | Expected from the shared protocol, but not tested. |
+| Robot measurements and safe top speed | Needed for 3.3. |
+
+### 3.5 Ideas for Expansion
+
+- **Camera person detection:** the LiDAR detector confuses chair legs with human legs; a camera with a person-detection model would be more reliable.
+- **Auto docking:** a charging-dock pose can be saved on the map and sent as a Nav2 goal.
+- **Tilt compensation:** the robot pitches while balancing, which tilts the scan; feeding the IMU pitch into the LiDAR transform would clean up the map.
+- **Waypoint patrols:** Nav2's waypoint follower can drive a fixed route round the lab.
+
+### 3.6 Limitations
+
+- The LiDAR sees one horizontal slice only, so table tops and anything above or below that height are invisible.
+- Nothing has been run on the robot yet; see the status note at the top.
+
+[Back to contents](#contents)
+
+---
+
+**For editors:** `[SCREENSHOT: ...]` marks where a screenshot should go, and `[NAME]` is the document owner. Replace both after the first run on the robot.

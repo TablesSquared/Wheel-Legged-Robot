@@ -1,0 +1,40 @@
+{
+  "lidar": {
+    "port": "/dev/serial/by-id/CHANGE_ME",
+    "baud": 230400,
+    "product_name": "LDLiDAR_LD19",
+    "ccw": true,
+    "tf": [0.0, 0.0, 0.18, 0.0, 0.0, 0.0],
+    "crop": {
+      "enabled": false,
+      "min_deg": 135.0,
+      "max_deg": 225.0
+    }
+  },
+  "robot": {
+    "base_frame": "base_link",
+    "fake_odom": false
+  },
+  "speed": {
+    "nav_max_vx": 0.15,
+    "nav_max_wz": 0.5,
+    "teleop_speed": 0.1,
+    "teleop_turn": 0.4
+  },
+  "detector": {
+    "enabled": true,
+    "gap": 0.10,
+    "leg_min": 0.05,
+    "leg_max": 0.25,
+    "pair_max": 0.50,
+    "wall_min": 0.60,
+    "wall_max_bend": 0.05
+  },
+  "display": {
+    "rviz": true
+  },
+  "paths": {
+    "ldlidar_ws": "~/ldlidar_ws",
+    "maps_dir": "maps"
+  }
+}
