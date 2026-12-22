@@ -114,17 +114,18 @@ def main():
                 m = Marker(type=Marker.CYLINDER, id=i, ns='people')
                 m.header = s.header
                 m.pose.position.x, m.pose.position.y, m.pose.orientation.w = x, y, 1.0
-                m.scale.x = m.scale.y = 0.4
-                m.scale.z = 1.7
-                m.color.r, m.color.a = 1.0, 0.6
+                # [cheesecake] small flat disc so it marks a person without hiding the map
+                m.scale.x = m.scale.y = 0.15
+                m.scale.z = 0.02
+                m.color.r, m.color.a = 1.0, 0.4
                 arr.markers.append(m)
             for i, (a, b) in enumerate(walls):
                 m = Marker(type=Marker.LINE_LIST, id=i, ns='walls')
                 m.header = s.header
                 m.pose.orientation.w = 1.0
                 m.points = [Point(x=a[0], y=a[1]), Point(x=b[0], y=b[1])]
-                m.scale.x = 0.05
-                m.color.b, m.color.a = 1.0, 1.0
+                m.scale.x = 0.02
+                m.color.b, m.color.a = 1.0, 0.5
                 arr.markers.append(m)
             self.markers.publish(arr)
             self.count.publish(Int32(data=len(people)))

@@ -103,6 +103,9 @@ Follow `install.txt`. What each step does and why:
    | `speed.nav_max_vx` / `nav_max_wz` | Nav2 speed cap (m/s, rad/s), applied at install; capped at 1.0 / 3.0 | `0.15` / `0.5` |
    | `speed.teleop_speed` / `teleop_turn` | Keyboard teleop start speed | `0.1` / `0.4` |
    | `detector.*` | People/wall detector on/off and thresholds (m) | on; see 5 |
+   | `slam.max_range` | LiDAR range slam_toolbox uses, m (STL-19P: 12 m) | `12.0` |
+   | `slam.map_update_interval` | Seconds between map refreshes | `1.0` |
+   | `slam.min_travel` | Robot travel (m and rad) before SLAM adds a scan; forced to `0.0` when `robot.fake_odom` is `true` | `0.2` |
    | `display.rviz` | Open RViz2 in `map` and `nav` modes | `true` |
    | `display.web` | Start the web view in `lidar`, `map` and `nav` modes (true/false) | `true` |
    | `display.web_port` | Web view port, whole number 1024–65535 | `8080` |
@@ -347,6 +350,7 @@ Tick and date each one as it is confirmed on the robot.
 | 2026-12-22 | Settings moved from `config/robot.env` to `program_config_files/slam_config.json` (Tita-style JSON), loaded and checked by `config.py`; `--config <file>` on `install.sh` and `run.sh` for other robots; new settings: LiDAR model, detector on/off and thresholds, RViz on/off, map folder, driver path. |
 | 2026-12-22 | Added ROS 2 Jazzy install step. |
 | 2026-12-22 | Added web view (web_view.py) and diagnosis script (diagnose.sh, TROUBLESHOOTING.md). |
+| 2026-12-22 | `slam` config section (range, map refresh, travel) applied at run time; bench mode (`fake_odom`) now uses every scan; smaller people/wall markers |
 
 ## References
 

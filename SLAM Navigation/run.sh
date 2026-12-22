@@ -103,7 +103,16 @@ case "${1:-}" in
   map)
     start_lidar
     require_odom
-    spawn ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false slam_params_file:="$HERE/config/slam_params.yaml"
+    # [cheesecake] apply the config's slam section to a runtime copy, so installed param files never need regenerating
+    travel="$SLAM_TRAVEL"
+    # [cheesecake] fake odom never moves, so slam_toolbox must take every scan and track by scan matching alone
+    [ "$FAKE_ODOM" = "1" ] && travel=0.0
+    active="$HERE/config/.slam_params_active.yaml"
+    sed -E -e "s/^(\s*max_laser_range:).*/\1 $SLAM_RANGE/" \
+      -e "s/^(\s*map_update_interval:).*/\1 $SLAM_UPDATE/" \
+      -e "s/^(\s*minimum_travel_(distance|heading):).*/\1 $travel/" \
+      "$HERE/config/slam_params.yaml" > "$active"
+    spawn ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false slam_params_file:="$active"
     [ "$RVIZ" = true ] && spawn ros2 launch nav2_bringup rviz_launch.py
     ;;
   save)
