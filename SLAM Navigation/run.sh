@@ -7,6 +7,7 @@
 # [cheesecake]   ./run.sh teleop       drive with the keyboard (run in a second terminal)
 # [cheesecake]   ./run.sh --config program_config_files/other.json <mode>   use another robot's settings
 # [cheesecake] lidar/map/nav also serve a web view and print its address (display.web in the config)
+# [cheesecake] map/nav also start the control panel (display.panel), which CAN MOVE the robot; PIN printed here
 # [cheesecake] map runs in the background; other modes stop with Ctrl+C. Either way everything this script started is stopped.
 set -eo pipefail
 
@@ -82,10 +83,29 @@ start_web() {
   spawn python3 "$HERE/web_view.py" --port "$WEB_PORT" --base "$BASE_FRAME"
   echo "================================================"
   echo " SLAM web view (open on any device on this network):"
+  print_urls "$WEB_PORT"
+  echo "================================================"
+}
+
+print_urls() {
   for ip in $(hostname -I 2>/dev/null); do
-    [[ "$ip" == *:* ]] || echo "   http://$ip:$WEB_PORT"
+    [[ "$ip" == *:* ]] || echo "   http://$ip:$1"
   done
-  echo "   http://$(hostname).local:$WEB_PORT"
+  echo "   http://$(hostname).local:$1"
+}
+
+# [cheesecake] browser control panel (drives the robot, PIN login)
+start_panel() {
+  [ "$PANEL" = true ] || return 0
+  local pin
+  pin=$(python3 "$HERE/panel.py" --print-pin) || die "control panel PIN unavailable (or set display.panel to false)"
+  spawn python3 "$HERE/panel.py" --port "$PANEL_PORT" --config "$CONFIG" --maps "$MAPS_DIR" --base "$BASE_FRAME"
+  # [cheesecake] background mapping logs to map.log: keep the PIN out of it, the parent prints it
+  [ "${RIG_MAP_CHILD:-}" = 1 ] && pin="shown by ./run.sh map"
+  echo "================================================"
+  echo " Control panel (drives the robot):"
+  print_urls "$PANEL_PORT"
+  echo " PIN: $pin"
   echo "================================================"
 }
 
@@ -97,7 +117,12 @@ require_odom() {
 }
 require_cmd_vel() {
   local info
-  info=$(ros2 topic info /cmd_vel 2>/dev/null || true)
+  # [cheesecake] a freshly started ros2 daemon may not have discovered the base yet: retry for a few seconds
+  for _ in $(seq 8); do
+    info=$(ros2 topic info /cmd_vel 2>/dev/null || true)
+    grep -q "geometry_msgs/msg/Twist$" <<< "$info" && [ "$(awk '/Subscription count/{print $3}' <<< "$info")" -ge 1 ] && return 0
+    sleep 1
+  done
   grep -q "geometry_msgs/msg/Twist$" <<< "$info" || die "/cmd_vel missing or not geometry_msgs/msg/Twist. The robot base must subscribe to it (README 4.2)"
   [ "$(awk '/Subscription count/{print $3}' <<< "$info")" -ge 1 ] || die "nothing subscribes to /cmd_vel; the robot base would ignore Nav2 (README 4.2)"
 }
@@ -148,7 +173,8 @@ case "${1:-}" in
         tail -n 15 "$log" >&2
         exit 1
       fi
-      grep -E "WARNING|=====|http://|web view" "$log" || true
+      grep -E "WARNING|=====|http://|web view|Control panel" "$log" || true
+      [ "$PANEL" = true ] && echo " Control panel PIN: $(python3 "$HERE/panel.py" --print-pin)"
       echo
       echo "Mapping is running in the background (you can close this window)."
       echo "To save the map and stop:  ./run.sh map   (run it again)"
@@ -170,6 +196,7 @@ case "${1:-}" in
       -e "s/^(\s*minimum_travel_(distance|heading):).*/\1 $travel/" \
       "$HERE/config/slam_params.yaml" > "$active"
     spawn ros2 launch slam_toolbox online_async_launch.py use_sim_time:=false slam_params_file:="$active"
+    start_panel
     echo "SLAM started"
     [ "$RVIZ" = true ] && spawn ros2 launch nav2_bringup rviz_launch.py
     ;;
@@ -185,6 +212,7 @@ case "${1:-}" in
     start_lidar
     require_odom
     require_cmd_vel
+    start_panel
     spawn ros2 launch nav2_bringup bringup_launch.py use_sim_time:=False \
       map:="$MAPS_DIR/$name.yaml" params_file:="$HERE/config/nav2_params.yaml"
     [ "$RVIZ" = true ] && spawn ros2 launch nav2_bringup rviz_launch.py

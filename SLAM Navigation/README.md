@@ -111,6 +111,8 @@ Follow `install.txt`. What each step does and why:
    | `display.rviz` | Open RViz2 in `map` and `nav` modes | `true` |
    | `display.web` | Start the web view in `lidar`, `map` and `nav` modes (true/false) | `true` |
    | `display.web_port` | Web view port, whole number 1024–65535 | `8080` |
+   | `display.panel` | Start the control panel (**moves the robot**) in `map` and `nav` modes (true/false) | `true` |
+   | `display.panel_port` | Control panel port, 1024–65535, not equal to `web_port` | `8081` |
    | `paths.ldlidar_ws` / `paths.maps_dir` | Driver workspace / where maps are saved | `~/ldlidar_ws` / `maps` |
 
    Missing keys fall back to the defaults in `config.py`; a misspelt key, wrong type or out-of-range value stops the scripts with an error naming the key. For a second robot, copy the file (e.g. `program_config_files/robot_b.json`) and run `./install.sh --config program_config_files/robot_b.json`, then `./run.sh --config program_config_files/robot_b.json <mode>`.
@@ -213,6 +215,17 @@ RViz2 does not show the detector by default: **Add → By topic → `/scan_objec
 `./run.sh lidar`, `map` and `nav` also start `web_view.py`, unless `display.web` is `false`. At start, `run.sh` prints a banner with the addresses: `http://<IPv4 of the Pi>:<port>` (one line per address) and `http://<hostname>.local:<port>`. Open one of them on any phone or laptop on the same network. No extra installs or internet connection are needed. The page has three views (buttons in the top bar): **2D map** (top-down), **Blocks** (occupied cells extruded into 3D cubes; the height is visual only, a 2D LiDAR measures no height) and **Cloud** (map points as a point cloud coloured by distance from the LiDAR, live scan in white). In the 3D views, drag to orbit and scroll or pinch to zoom. The cyan marker is the LiDAR's position and heading.
 
 The page shows the SLAM map, LiDAR scan points (green), robot pose (white triangle), people (red), walls (blue) and the Nav2 path (yellow). It uses the `map` frame if available, otherwise `odom`, otherwise the base frame; the map is drawn only in the `map` frame. It refreshes every 0.5 s. It is read-only and cannot move the robot.
+
+### 4.6b Control panel (drive from phone or laptop)
+
+`./run.sh map` and `nav` also start `panel.py` and print its address and PIN (beginner steps: `QUICKSTART.md`). Unlike the web view it **moves the robot**.
+
+- **Login:** 6-digit PIN in `.panel_pin` (owner-only, made on first start). `POST /login {"pin":"123456"}` sets the `rig` session cookie. 5 wrong PINs per device (20 overall) lock new logins for 60 s; logged-in devices are unaffected. Sessions end when the panel restarts.
+- **One driver:** `POST /control` takes control (zero is sent first). Motion, height and goal commands from others get HTTP 409. STOP works from every logged-in device and frees control if the sender is not the driver. A silent driver loses control after 30 s; its goal is cancelled after 5 s.
+- **Robot side safety:** zero after 0.4 s without a drive command; driving is disabled while `/odom` is missing or nothing subscribes to `/cmd_vel`.
+- **Height:** 0.14–0.36 m, default 0.33 (vendor base). No `/cmd_posture` is sent until someone changes the height. After that the panel republishes at 5 Hz (the base reverts to 0.33 after 1 s of silence), ramping at 0.05 m/s from the measured, commanded or default height. STOP freezes the ramp. If any other node publishes `/cmd_posture` (e.g. the Cerebro adapter), the panel stops and shows that height until someone changes the height on the page. The hold is also dropped if the base is silent for 3 s.
+- **Position (nav):** the saved map shows before localisation; the driver presses **Set position** (publishes `/initialpose`). RViz2 is not needed.
+- `python3 panel.py --selftest` is the offline check. `--no-pin` is for the simulation only.
 
 ### 4.7 Diagnosis
 
@@ -322,6 +335,7 @@ Run `./diagnose.sh` first; codes in `TROUBLESHOOTING.md`.
 - Nav2 runs on the default TurtleBot-style tuning until section 6 is done.
 - Running RViz2 on the Pi costs CPU. On a Pi 4, if Nav2 lags, view from a laptop with ROS 2 Jazzy on the same network instead.
 - The web view has no login or password: anyone on the network can view it. It is read-only and cannot move the robot. Set `display.web` to `false` on an untrusted network.
+- The control panel has a PIN but uses plain HTTP: someone who can sniff the network can read the PIN and session. Never expose port 8081 to the internet. Keep the RC remote as the backup stop.
 
 ## 9. Open items (handover checklist)
 

@@ -2,3 +2,4 @@ SLAM Navigation/maps/
 SLAM Navigation/config/*.yaml
 __pycache__/
 SLAM Navigation/map.log
+SLAM Navigation/.panel_pin

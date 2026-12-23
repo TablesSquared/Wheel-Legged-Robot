@@ -33,7 +33,9 @@
   "display": {
     "rviz": true,
     "web": true,
-    "web_port": 8080
+    "web_port": 8080,
+    "panel": true,
+    "panel_port": 8081
   },
   "paths": {
     "ldlidar_ws": "~/ldlidar_ws",

@@ -8,6 +8,8 @@ Wheel-legged robot: Raspberry Pi (Ubuntu 24.04, ROS 2 Jazzy) + ESP32 balance con
 |---|---|
 | `_base/` | Original vendor program and files, unedited (firmware, ROS 2 package `wheeled_legged_pkg`, URDF, STL, manuals). Both copies as found. |
 | `SLAM Navigation/` | Our code: LiDAR (LDROBOT STL-19P) + slam_toolbox mapping + Nav2 navigation + people/wall detector. Launches ROS nodes on top of the vendor `wl_base_node`. |
+| `Simulation/` | Gazebo sim of the robot (Windows + WSL2 + Docker), calibration/mapping/navigation tests, live twin. See `Simulation/README.md`. |
+| `CAD/` | STEP parts and assemblies, renders, draft top case and Pi + LiDAR housing (not printed). See `CAD/README.md`. |
 | `Charging Dock/` | Pogo-pin charging dock design: README + BOM. Design only, not built. |
 | `docs/` | Pi SSH note, old LiDAR install guide (superseded by `SLAM Navigation/README.md`). |
 
@@ -42,6 +44,8 @@ Run (vendor base node must already be running: `ros2 run wheeled_legged_pkg wl_b
 ```
 
 `lidar`, `map` and `nav` also start a web view and print its address (`http://<pi-ip>:8080`); open it on any device on the same network.
+
+`map` and `nav` also start a control page that **can move the robot** (`http://<pi-ip>:8081`, PIN printed by `run.sh`). Keep the RC remote in hand. Not yet tested on the real robot.
 
 Something wrong: `./diagnose.sh` prints an error code; look it up in `SLAM Navigation/TROUBLESHOOTING.md`.
 

@@ -153,6 +153,41 @@ The map is two files in `~/slam_nav/maps/`, named with the date and time: the `.
 
 ---
 
+## Control the Robot From Your Phone or Laptop
+
+This page **moves the real robot**.
+
+> [!warning] Before you start
+> Keep people and pets clear of the robot. Keep the RC remote in your hand, switched on, as the backup: **SWA = 0 stops the motors** even if the Wi-Fi or the page fails.
+
+1. **Start.** Turn on the robot and its base program, then run `./run.sh map` (or `./run.sh nav <name>`) on the Pi as above. It also prints:
+
+   ```
+   ================================================
+    Control panel (drives the robot):
+      http://192.168.42.167:8081
+      http://RIG-BIPED.local:8081
+   ================================================
+    Control panel PIN: 123456
+   ```
+
+2. **Address.** On a phone or laptop on the **same Wi-Fi**, open the `:8081` address. (`:8080` is the view-only page.)
+3. **PIN.** Type the 6 digits and press **Log in**. The PIN stays the same every time; to see it again: `cat ~/slam_nav/.panel_pin`. For a new one, delete that file and restart. Five wrong tries lock logins for one minute.
+4. **Take control.** Press **Take control**. Only one device drives at a time; the others can watch. Drag the round joystick (or hold W A S D on a laptop). Let go and the robot stops.
+5. **STOP.** The red **STOP** button works on every logged-in device, even one that is not driving. After a STOP from another device, the driver must press **Take control** again. Space bar also stops.
+6. **Map.** Pinch or scroll to zoom, two fingers or right-drag to move, **3D view** for a tilted view. In `nav` mode, first tell the robot where it is: **Take control**, press **Set position**, tap the robot's spot on the map and drag toward where it faces. Then a tap on the map sends the robot there (drag to set its heading). Tapped wrong? Press **Set position** again. If the goal shows `rejected` right after setting the position, the robot is still starting up: wait 10 seconds and tap again.
+7. **Height.** The **Height** slider (or R / F) moves the legs slowly, at 5 cm per second. The panel then keeps holding that height, even if your phone disconnects. **STOP** freezes it where it is. Stopping `run.sh` lets the robot go back to its own default (0.33 m).
+
+| The page shows | Meaning |
+|---|---|
+| `robot base not connected` | The Pi gets no data from the robot base (or it is not listening). Map still works, driving is off |
+| `FALLEN` | The robot is tilted more than 40 degrees |
+| `LOST` | The page cannot reach the Pi. The robot stops by itself |
+
+The connection is plain HTTP (not encrypted). Use it only on a Wi-Fi you trust, and **never** forward the port to the internet. To switch the panel off, set `"panel": false` under `display` in `program_config_files/slam_config.json`.
+
+---
+
 ## Something Wrong?
 
 First, run the automatic check:

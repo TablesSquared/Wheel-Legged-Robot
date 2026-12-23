@@ -29,7 +29,7 @@ DEFAULTS = {
         'wall_min': 0.60, 'wall_max_bend': 0.05,
     },
     'slam': {'resolution': 0.025, 'max_range': 12.0, 'map_update_interval': 1.0, 'min_travel': 0.0, 'scan_interval': 0.2},
-    'display': {'rviz': True, 'web': True, 'web_port': 8080},
+    'display': {'rviz': True, 'web': True, 'web_port': 8080, 'panel': True, 'panel_port': 8081},
     'paths': {'ldlidar_ws': '~/ldlidar_ws', 'maps_dir': 'maps'},
 }
 
@@ -100,6 +100,12 @@ def _check(c):
     num('display.web_port', c['display']['web_port'], 1024, 65535)
     if not isinstance(c['display']['web_port'], int):
         raise ConfigError('"display.web_port" must be a whole number')
+    flag('display.panel', c['display']['panel'])
+    num('display.panel_port', c['display']['panel_port'], 1024, 65535)
+    if not isinstance(c['display']['panel_port'], int):
+        raise ConfigError('"display.panel_port" must be a whole number')
+    if c['display']['web'] and c['display']['panel'] and c['display']['web_port'] == c['display']['panel_port']:
+        raise ConfigError('"display.panel_port" must differ from "display.web_port"')
     text('paths.ldlidar_ws', c['paths']['ldlidar_ws'])
     text('paths.maps_dir', c['paths']['maps_dir'])
 
@@ -139,6 +145,7 @@ def shell_vars(c):
         'SLAM_RES': c['slam']['resolution'], 'SLAM_RANGE': c['slam']['max_range'], 'SLAM_UPDATE': c['slam']['map_update_interval'],
         'SLAM_TRAVEL': c['slam']['min_travel'], 'SLAM_SCAN_DT': c['slam']['scan_interval'],
         'WEB': b(c['display']['web']), 'WEB_PORT': c['display']['web_port'],
+        'PANEL': b(c['display']['panel']), 'PANEL_PORT': c['display']['panel_port'],
         'LDLIDAR_WS': os.path.expanduser(c['paths']['ldlidar_ws']), 'MAPS_DIR': maps,
     }
     # [cheesecake] shlex.quote keeps eval in the scripts safe whatever the json holds
@@ -161,6 +168,10 @@ def selftest():
                      ({'detector': {'leg_min': 0.3}}, 'smaller'),
                      ({'display': {'web_port': 80}}, 'outside'),
                      ({'display': {'web_port': 8080.5}}, 'whole number'),
+                     ({'display': {'panel': 'yes'}}, 'true or false'),
+                     ({'display': {'panel_port': 80}}, 'outside'),
+                     ({'display': {'panel_port': 8081.5}}, 'whole number'),
+                     ({'display': {'panel_port': 8080}}, 'differ'),
                      ('{"lidar": ', 'not valid JSON')]:
         try:
             load(write(bad))
