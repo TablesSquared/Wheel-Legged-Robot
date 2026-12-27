@@ -7,7 +7,7 @@ Already installed and just want to run the map? Read QUICKSTART.md instead.
 1. GET THIS FOLDER ONTO THE PI
    Option A, git (preferred; the repo is private, so log in first with
    "gh auth login" or a GitHub token). On the Pi:
-      git clone https://github.com/TablesSquared/BIPED.git ~/BIPED
+      git clone https://github.com/TablesSquared/Wheel-Legged-Robot.git ~/BIPED
       ln -s ~/BIPED/"SLAM Navigation" ~/slam_nav   <- so every command below works as written
    Later updates: cd ~/BIPED && git pull
    Option B, no GitHub access. From the laptop (replace the user name and IP

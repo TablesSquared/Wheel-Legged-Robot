@@ -15,13 +15,19 @@ PAGE = b"""<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RIG-BIPED SLAM view</title>
 <style>
-html,body{margin:0;height:100%;background:#1e1e1e;color:#ddd;font:14px sans-serif;overflow:hidden}
-#bar{position:fixed;top:0;left:0;right:0;padding:6px 10px;background:#000a;z-index:1}
-#bar button{background:#333;color:#ddd;border:1px solid #555;border-radius:4px;padding:3px 10px;margin-right:4px;cursor:pointer}
-#bar button.on{background:#0aa;color:#000;border-color:#0ff}
+:root{--bg:#16181d;--panel:#1f2229;--line:#2e333d;--fg:#e4e6eb;--muted:#8b919c;--accent:#4fb3bf;--ease:.15s ease}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#bar{position:fixed;top:0;left:0;right:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:8px 12px;background:#1f2229e6;backdrop-filter:blur(4px);border-bottom:1px solid var(--line);color:var(--muted);z-index:1}
+#bar>b{color:var(--fg);letter-spacing:.08em;margin-right:8px}
+#bar button{background:#2a2e37;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 12px;margin-right:2px;cursor:pointer;font:inherit;transition:background var(--ease),border-color var(--ease),color var(--ease)}
+#bar button:hover{background:#333844}
+#bar button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+#bar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#info{margin:0 8px;color:var(--fg);font-variant-numeric:tabular-nums}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-.k{display:inline-block;width:10px;height:10px;margin:0 4px 0 12px}
-#hint{position:fixed;bottom:6px;left:10px;color:#888;font-size:12px}
+.k{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 12px}
+#hint{position:fixed;bottom:8px;left:12px;color:var(--muted);font-size:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <div id="bar"><b>RIG-BIPED</b>
 <button data-v="2d">2D map</button><button data-v="blocks">Blocks</button><button data-v="cloud">Cloud</button>
@@ -63,7 +69,7 @@ async function poll(){
 function frame(){const d=devicePixelRatio||1,W=innerWidth,H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);return [W,H];}
 function draw(){if(view==='2d')draw2d();else draw3d();}
 function draw2d(){
-  const [W,H]=frame();g.fillStyle='#1e1e1e';g.fillRect(0,0,W,H);
+  const [W,H]=frame();g.fillStyle='#16181d';g.fillRect(0,0,W,H);
   if(!st)return;
   let x0,y0,x1,y1;
   if(st.map&&mapImg){const m=st.map;x0=m.ox;y0=m.oy;x1=m.ox+m.w*m.res;y1=m.oy+m.h*m.res;}
