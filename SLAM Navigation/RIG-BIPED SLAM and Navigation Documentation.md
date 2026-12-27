@@ -71,7 +71,7 @@ Check: `printenv ROS_DISTRO` prints `jazzy`.
 With git (preferred). The repo is private, so log in first with `gh auth login` or a GitHub token. On the Pi:
 
 ```bash
-git clone https://github.com/TablesSquared/BIPED.git ~/BIPED
+git clone https://github.com/TablesSquared/Wheel-Legged-Robot.git ~/BIPED
 ln -s ~/BIPED/"SLAM Navigation" ~/slam_nav   # [cheesecake] keeps every ~/slam_nav command in this doc valid
 ```
 

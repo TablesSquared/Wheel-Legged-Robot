@@ -138,7 +138,8 @@ case "${1:-}" in
     if [ -f "$pidf" ]; then
       p=$(cat "$pidf")
       # [cheesecake] check it is really our run.sh, not a reused pid
-      ps -p "$p" -o args= 2>/dev/null | grep -q "run.sh" && running="$p" || rm -f "$pidf"
+      # [cheesecake] here-string, not a pipe: grep -q + pipefail could misread a live run as dead
+      if grep -q "run.sh" <<< "$(ps -p "$p" -o args= 2>/dev/null)"; then running="$p"; else rm -f "$pidf"; fi
     fi
     if [ "${RIG_MAP_CHILD:-}" != 1 ]; then
       if [ -n "$running" ]; then

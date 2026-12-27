@@ -2,7 +2,7 @@
 import sys
 import numpy as np, cadquery as cq
 from OCP.gp import gp_Trsf
-from common import ROOT, save, render, shape_of
+from common import save, render, shape_of
 from parts_shells import shell_body, Y0
 V = cq.Vector
 

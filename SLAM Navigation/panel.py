@@ -355,46 +355,58 @@ PAGE = b"""<!doctype html>
 <title>Robot control</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:#1e1e1e;color:#ddd;font:14px sans-serif}
+:root{--bg:#16181d;--panel:#1f2229;--line:#2e333d;--fg:#e4e6eb;--muted:#8b919c;--accent:#4fb3bf;--danger:#d9675f;--warn:#e0a458;--ease:.15s ease}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body{display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto 1fr}
-header{grid-column:1/3;display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 10px;background:#000a;align-items:center}
-header span b{font-variant-numeric:tabular-nums}
-#alert{display:none;background:#c22;color:#fff;padding:2px 8px;border-radius:4px;font-weight:bold}
+header{grid-column:1/3;display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center;color:var(--muted)}
+header>b{color:var(--fg);letter-spacing:.08em}
+header span b{font-variant-numeric:tabular-nums;color:var(--fg);font-weight:600}
+#alert{display:none;background:var(--danger);color:#fff;padding:2px 10px;border-radius:999px;font-weight:600}
 #mapbox{position:relative;min-height:0}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#navinfo{position:absolute;left:8px;bottom:6px;right:8px;font-size:12px;color:#ccc;pointer-events:none;text-shadow:0 0 3px #000,0 0 3px #000}
-aside{overflow-y:auto;padding:10px;border-left:1px solid #444}
-h2{font-size:12px;text-transform:uppercase;color:#888;margin:14px 0 6px}
-#drive{display:flex;gap:14px;align-items:center;justify-content:center}
-#joy{width:150px;height:150px;border-radius:50%;background:#2a2a2a;border:2px solid #555;position:relative;touch-action:none;flex:none;user-select:none}
-#knob{width:56px;height:56px;border-radius:50%;background:#0aa;position:absolute;left:45px;top:45px;pointer-events:none}
-#stop{width:110px;height:110px;border-radius:50%;background:#c22;color:#fff;border:3px solid #f66;font:bold 22px sans-serif;cursor:pointer;flex:none;touch-action:manipulation}
-button{background:#333;color:#ddd;border:1px solid #555;border-radius:4px;padding:5px 10px;cursor:pointer}
-button.on{background:#0aa;color:#000;border-color:#0ff}
-label{display:grid;grid-template-columns:70px 1fr 70px;gap:8px;align-items:center;margin:6px 0}
-label output{text-align:right;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;accent-color:#0aa;min-width:0}
-input[type=text]{background:#111;color:#ddd;border:1px solid #555;border-radius:4px;padding:5px;min-width:0;flex:1}
+#navinfo{position:absolute;left:10px;bottom:8px;right:10px;font-size:12px;color:#cfd3da;pointer-events:none;text-shadow:0 0 3px #000,0 0 3px #000}
+aside{overflow-y:auto;padding:12px 14px;background:var(--panel);border-left:1px solid var(--line)}
+h2{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+#drive{display:flex;gap:16px;align-items:center;justify-content:center;padding:4px 0}
+#joy{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#262a32 0,#1b1e24 70%);border:1px solid var(--line);position:relative;touch-action:none;flex:none;user-select:none;transition:opacity var(--ease)}
+#knob{width:56px;height:56px;border-radius:50%;background:var(--accent);box-shadow:0 2px 10px #0008;position:absolute;left:45px;top:45px;pointer-events:none}
+#stop{width:110px;height:110px;border-radius:50%;background:var(--danger);color:#fff;border:0;box-shadow:0 0 0 4px #d9675f40;font:700 22px system-ui,sans-serif;letter-spacing:.05em;cursor:pointer;flex:none;touch-action:manipulation;transition:transform var(--ease),box-shadow var(--ease)}
+#stop:hover{box-shadow:0 0 0 6px #d9675f55}
+#stop:active{transform:scale(.95)}
+button{background:#2a2e37;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;transition:background var(--ease),border-color var(--ease),color var(--ease),transform var(--ease)}
+button:hover{background:#333844}
+button:active{transform:scale(.97)}
+button.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label{display:grid;grid-template-columns:70px 1fr 70px;gap:8px;align-items:center;margin:8px 0;color:var(--muted)}
+label output{text-align:right;font-variant-numeric:tabular-nums;color:var(--fg)}
+input[type=range]{width:100%;accent-color:var(--accent);min-width:0}
+input[type=text]{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0;flex:1;font:inherit;transition:border-color var(--ease)}
+input[type=text]:focus{border-color:var(--accent)}
 .row{display:flex;gap:6px;margin:6px 0;align-items:center}
 .row span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #take.on{cursor:default}
-#nobase{display:none;background:#c60;color:#fff;padding:2px 8px;border-radius:4px;font-weight:bold}
-#tools{position:absolute;right:8px;top:8px;display:flex;gap:6px}
+#nobase{display:none;background:var(--warn);color:var(--bg);padding:2px 10px;border-radius:999px;font-weight:600}
+#tools{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+#tools button{background:#1f2229e6;backdrop-filter:blur(4px)}
 .locked #joy,.locked #h{opacity:.35}
-#login{display:none;position:fixed;inset:0;z-index:5;background:#1e1e1e;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:16px;text-align:center}
+#login{display:none;position:fixed;inset:0;z-index:5;background:var(--bg);flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:16px;text-align:center;color:var(--muted);animation:fade .25s ease}
+#login b{color:var(--fg);font-size:18px}
 #login input{font-size:28px;width:9em;flex:none;text-align:center;letter-spacing:6px}
-#login button{font-size:18px;padding:8px 30px}
-kbd{background:#333;border:1px solid #555;border-radius:3px;padding:0 5px;font:12px monospace}
-.keys{line-height:1.9;color:#aaa;font-size:13px}
-#msg{color:#fc0;min-height:1.2em;font-size:13px}
+#login button{font-size:16px;padding:8px 30px;background:var(--accent);color:var(--bg);border-color:var(--accent)}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+kbd{background:#2a2e37;border:1px solid var(--line);border-radius:4px;padding:0 5px;font:12px ui-monospace,monospace;color:var(--fg)}
+.keys{line-height:1.9;color:var(--muted);font-size:13px}
+#msg{color:var(--warn);min-height:1.2em;font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:760px){
  body{display:block;height:auto}
- header{position:sticky;top:0;z-index:1;background:#111;font-size:13px}
+ header{position:sticky;top:0;z-index:1;font-size:13px}
  #mapbox{height:42vh}
  aside{overflow:visible;border:0}}
 </style></head><body>
 <form id="login"><b>Robot control</b><span>Enter the 6-digit PIN shown by run.sh</span>
-<input type="text" id="pin" inputmode="numeric" maxlength="6" autocomplete="off"><button>Log in</button><span id="pinmsg" style="color:#fc0"></span></form>
+<input type="text" id="pin" inputmode="numeric" maxlength="6" autocomplete="off"><button>Log in</button><span id="pinmsg" style="color:var(--warn)"></span></form>
 <header><b>ROBOT</b><button id="take">Take control</button><span id="nobase">robot base not connected: driving disabled</span>
 <span>speed <b id="sv">-</b></span><span>turn <b id="sw">-</b></span><span>height <b id="sh">-</b></span>
 <span>pitch <b id="sp">-</b></span><span>mode <b id="sm">-</b></span><span>link <b id="sl">connecting</b></span>
@@ -514,7 +526,7 @@ function arrow(x,y,a,len,col){g.strokeStyle=g.fillStyle=col;g.lineWidth=2;g.begi
 function draw(){
   if(d3)return draw3d();
   const V=view=click?click.view:fit(),{W,H,k,X,Y}=V;
-  g.fillStyle='#1e1e1e';g.fillRect(0,0,W,H);if(!st)return;
+  g.fillStyle='#16181d';g.fillRect(0,0,W,H);if(!st)return;
   if(st.map&&mapImg){const m=st.map;g.imageSmoothingEnabled=false;g.drawImage(mapImg,X(m.ox),Y(m.oy+m.h*m.res),m.w*m.res*k,m.h*m.res*k);}
   g.fillStyle='#3c3';for(const p of st.scan)g.fillRect(X(p[0])-1,Y(p[1])-1,2,2);
   if(st.path.length){g.strokeStyle='#fc0';g.lineWidth=2;g.beginPath();st.path.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke();}
