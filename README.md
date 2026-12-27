@@ -12,6 +12,7 @@ Wheel-legged robot: Raspberry Pi (Ubuntu 24.04, ROS 2 Jazzy) + ESP32 balance con
 | `CAD/` | STEP parts and assemblies, renders, draft top case and Pi + LiDAR housing (not printed). See `CAD/README.md`. |
 | `Charging Dock/` | Pogo-pin charging dock design: README + BOM. Design only, not built. |
 | `docs/` | Pi SSH note, old LiDAR install guide (superseded by `SLAM Navigation/README.md`). |
+| `selftest.sh` | Runs every offline selftest (no robot, ROS or Gazebo). See [Offline checks](#offline-checks). |
 
 ## Just want to run the map?
 
@@ -25,7 +26,7 @@ Step-by-step guide with screenshots: [`SLAM Navigation/QUICKSTART.md`](SLAM%20Na
 2. This repo and the SLAM setup:
 
 ```bash
-git clone https://github.com/TablesSquared/BIPED.git ~/BIPED
+git clone https://github.com/TablesSquared/Wheel-Legged-Robot.git ~/BIPED   # repo was called BIPED; folder name kept so existing paths still work
 ln -s ~/BIPED/"SLAM Navigation" ~/slam_nav   # docs use ~/slam_nav
 cd ~/slam_nav
 nano program_config_files/slam_config.json   # set lidar.port, check lidar.tf / lidar.ccw
@@ -50,6 +51,28 @@ Run (vendor base node must already be running: `ros2 run wheeled_legged_pkg wl_b
 Something wrong: `./diagnose.sh` prints an error code; look it up in `SLAM Navigation/TROUBLESHOOTING.md`.
 
 Full steps: `SLAM Navigation/install.txt`. Handover doc: `SLAM Navigation/README.md`.
+
+## Offline checks
+
+Run these after any change, on the Pi or a PC. They need Python 3 only; the three Simulation checks also need `numpy` and `scipy` and are skipped without them.
+
+```bash
+./selftest.sh
+```
+
+| Check | What it covers |
+|---|---|
+| `SLAM Navigation/config.py` | Config defaults, typo and range errors, safe shell quoting |
+| `SLAM Navigation/web_view.py` | Frame maths, map colours, and the web server's pages |
+| `SLAM Navigation/scan_objects.py` | People and wall detection, including a wall across the scan seam |
+| `SLAM Navigation/panel.py` | Control panel: command checks, place names, watchdog, goal cancelling |
+| `Simulation/balance.py` | Balance controller across heights and control delays |
+| `Simulation/calibrate.py` | LiDAR mounting and wheel calibration maths, including injected errors |
+| `Simulation/twin.py` | Twin pose maths, map tiling, and reading the panel's state |
+
+Each one can also be run alone: `cd "SLAM Navigation" && python3 panel.py --selftest`.
+
+Still needs the real robot: `./run.sh lidar`, `./run.sh map`, `./run.sh nav`, `./diagnose.sh`, and the control page's drive controls (port 8081).
 
 ## Interface between the two halves
 

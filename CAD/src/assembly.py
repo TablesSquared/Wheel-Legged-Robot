@@ -1,9 +1,9 @@
 # [cheesecake] full robot, robot frame: X forward, Y left, Z up, origin = body centre, mm
 # usage: assembly.py [vendor|v2]
-import sys, re, os, itertools
+import sys, re, itertools
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np, cadquery as cq
-from common import ROOT, render, to_mesh, shape_of
+from common import ROOT, render, to_mesh
 from design import loc, SHELL, PI_X, PI_Y, PCB_Z, LX, LY, LZ
 
 def R(deg, ax):

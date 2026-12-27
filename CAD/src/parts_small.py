@@ -1,7 +1,7 @@
 import math, os, sys
 import cadquery as cq
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import check, save, render, load_stl
+from common import check, save, render
 
 V = cq.Vector
 
@@ -69,7 +69,6 @@ def bracket_1():
         edge = ix0 if x < CX else ix1
         plate = plate.union(box(min(x, edge), max(x, edge), y - 3, y + 3, 0, T)).union(cyl(x, y, 6, 0, T))
     plate = plate.clean()
-    foot = outer.val()
     for x, y in bosses:                   # [cheesecake] d5 boss, 2 high, R1 root fillet
         b = (cq.Workplane('XZ').moveTo(0, T).lineTo(3.5, T)
              .threePointArc((2.5 + 1 - math.cos(math.pi / 4), T + 1 - math.sin(math.pi / 4)), (2.5, T + 1))
